@@ -10,7 +10,7 @@ func build() -> void:
 	add_child(sky)
 
 	var back := WidgetFactory.small_button("‹", Rect2(32, 40 + top_shift, 78, 72), UiTokens.CREAM)
-	back.pressed.connect(navigate.bind("main", {}))
+	back.pressed.connect(navigate.bind("arena", {}))
 	add_child(back)
 	var title := WidgetFactory.label(
 		tr_text("FLIGHT_SELECT_TITLE"),

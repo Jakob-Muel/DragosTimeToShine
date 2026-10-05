@@ -1,6 +1,7 @@
 extends GameScreen
 
 const PIXEL_ART := preload("res://scripts/ui/pixel_art.gd")
+const BUILD_INFO := preload("res://scripts/build_info.gd")
 
 var reset_button: Button
 var reset_hint: Label
@@ -25,6 +26,8 @@ func build() -> void:
 
 	_build_language_panel(top_shift)
 	_build_reset_panel(top_shift)
+	if BUILD_INFO.dev_tools_enabled():
+		_build_dev_panel(top_shift)
 
 
 func _build_language_panel(top_shift: float) -> void:
@@ -124,6 +127,32 @@ func _build_reset_panel(top_shift: float) -> void:
 	)
 	reset_button.pressed.connect(_on_reset_pressed)
 	panel.add_child(reset_button)
+
+
+func _build_dev_panel(top_shift: float) -> void:
+	var panel := Panel.new()
+	panel.position = Vector2(48, 1020 + top_shift)
+	panel.size = Vector2(624, 200)
+	panel.add_theme_stylebox_override(
+		"panel",
+		WidgetFactory.panel_style(Color("#f3ecfa"), UiTokens.INK, 22, 8)
+	)
+	add_child(panel)
+	var heading := WidgetFactory.label(
+		tr_text("DEV_TOOLS_TITLE"), 30, Color("#6d5085"), HORIZONTAL_ALIGNMENT_CENTER, UiTokens.FONT_BOLD
+	)
+	heading.position = Vector2(24, 12)
+	heading.size = Vector2(576, 44)
+	panel.add_child(heading)
+	var lab_button := WidgetFactory.button(
+		tr_text("NAV_DRAGON_LAB"),
+		Rect2(72, 70, 480, 100),
+		UiTokens.LILAC,
+		Color("#6d5085")
+	)
+	lab_button.name = "DragonLabButton"
+	lab_button.pressed.connect(navigate.bind("dragon_lab", {}))
+	panel.add_child(lab_button)
 
 
 func _on_reset_pressed() -> void:

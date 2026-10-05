@@ -95,6 +95,20 @@ label on the main menu 7 times quickly flips dev tools on or off on that device;
 is stored in `user://dev_tools.cfg` and beats the build default. While on, the version label
 reads "v0.1 · DEV". New dev-only UI must check `BuildInfo.dev_tools_enabled()`.
 
+### D-12 Main menu is three hubs (2026-10-05)
+The main menu has exactly three buttons and nothing else to tap besides the gold counter
+and the settings gear:
+
+- **Den**: care for dragons, eggs, fusion (Dragons, Eggs, Fusion sub-screens).
+- **Shop**: buy eggs.
+- **Sky Arena**: everything that trains a dragon or enters a contest. Today that is Flight
+  (flier selection, training, contest) and Flame Run (Element Power shooter). New minigames
+  and contests get a button in the Sky Arena, never on the main menu.
+
+Back buttons lead one level up (Flame Run and the flier selection return to the Sky Arena).
+Gems stay in the save but are not shown while they have no use. The Dragon Lab is a dev tool
+and lives in a Developer panel at the bottom of Settings (only while dev tools are on, D-11).
+
 ## Open questions
 
 Record the answer as a new decision when the user settles one.

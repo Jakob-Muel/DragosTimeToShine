@@ -4,6 +4,7 @@ const ATTRIBUTES_SCREEN := preload("res://scenes/screens/attributes_screen.tscn"
 const FLIGHT_GAME := preload("res://scripts/ui/flight_game.gd")
 const MAIN_MENU_SCREEN := preload("res://scenes/screens/main_menu_screen.tscn")
 const DEN_SCREEN := preload("res://scenes/screens/den_screen.tscn")
+const ARENA_SCREEN := preload("res://scenes/screens/arena_screen.tscn")
 const DRAGON_LIST_SCREEN := preload("res://scenes/screens/dragon_list_screen.tscn")
 const EGG_LIST_SCREEN := preload("res://scenes/screens/egg_list_screen.tscn")
 const EGG_DETAIL_SCREEN := preload("res://scenes/screens/egg_detail_screen.tscn")
@@ -114,6 +115,8 @@ func _on_screen_navigation(route: String, params: Dictionary) -> void:
 			_show_main_menu()
 		"den":
 			_show_den()
+		"arena":
+			_show_arena()
 		"dragons":
 			_show_dragons()
 		"eggs":
@@ -181,6 +184,9 @@ func _show_main_menu() -> void:
 
 func _show_den() -> void:
 	_show_routed_screen("den", DEN_SCREEN)
+
+func _show_arena() -> void:
+	_show_routed_screen("arena", ARENA_SCREEN)
 
 func _show_dragons() -> void:
 	_show_routed_screen("dragons", DRAGON_LIST_SCREEN)
@@ -327,6 +333,8 @@ func _rebuild_current_screen() -> void:
 	match current_screen:
 		"den":
 			_show_den()
+		"arena":
+			_show_arena()
 		"dragons":
 			_show_dragons()
 		"eggs":
@@ -424,6 +432,8 @@ func debug_show_screen(screen_name: String) -> void:
 	match screen_name:
 		"den":
 			_show_den()
+		"arena":
+			_show_arena()
 		"shop", "shop_elements":
 			GameState.gold = 1
 			_show_shop()

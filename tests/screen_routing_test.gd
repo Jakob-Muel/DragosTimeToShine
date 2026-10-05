@@ -15,6 +15,8 @@ func _run() -> void:
 	_assert_route(scene, "main")
 	scene.call("_show_den")
 	_assert_route(scene, "den")
+	scene.call("_show_arena")
+	_assert_route(scene, "arena")
 	scene.call("_show_shop")
 	_assert_route(scene, "shop")
 	scene.call("_show_settings")

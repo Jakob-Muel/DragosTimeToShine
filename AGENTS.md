@@ -139,7 +139,8 @@ scripts/build_info.gd   Build version and dev-tools switch (debug default on, 7 
 scripts/domain/         Pure rules: care, training, fusion, attributes, catalog, collection
 scripts/data/           Resource classes: DragonDefinition, TrainingCategoryDefinition, FusionRecipe
 data/                   .tres content: dragons/, training/, fusion/
-scripts/screens/        One controller per screen (extends GameScreen)
+scripts/screens/        One controller per screen (extends GameScreen). Main menu = Den, Shop,
+                        Sky Arena hubs (D-12); new minigames get a button in arena_screen.gd
 scenes/screens/         Matching .tscn per screen
 scenes/minigames/       Talent minigame scenes (flight, flame shooter)
 scripts/ui/             Shared UI: GameCanvas, ScreenRouter, WidgetFactory, UiTokens,

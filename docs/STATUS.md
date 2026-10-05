@@ -26,6 +26,7 @@ Legend: **Done** works end to end · **Partial** exists with known gaps · **Mis
 | HP attribute | Missing | | Needed for survivor mode |
 | Talent system (shared session) | Done | `talent_minigame.gd`, `training_session_screen.gd`, `training_service.gd` | XP, levels, stars, personal best, duplicate-run guard |
 | Flight training | Done | `flight_game.gd`, `data/training/flight.tres` | Tap-to-flap, 1 XP per obstacle |
+| Main menu hubs | Done | `main_menu_screen.gd`, `arena_screen.gd` | Three buttons: Den, Shop, Sky Arena (D-12). Sky Arena offers Flight and Flame Run; tested in `main_hubs_test` |
 | Flight contest | Done | `flight_contest_screen.gd` | Three goals 50/70/100 m vs three opponents, 1 gold per win |
 | Element Power training (flame shooter) | Done | `flame_shooter_game.gd`, `data/training/element_power.tres` | Top-down auto-fire vs knights, 3 lives |
 | Element Power contest | Missing | | Resource defines contest fields, no screen |
@@ -51,7 +52,7 @@ Legend: **Done** works end to end · **Partial** exists with known gaps · **Mis
 
 1. **Attributes are cosmetic.** Trained values do not change flight physics or shooter
    damage/fire rate yet, so training them has no gameplay effect.
-2. **Unused currency.** `gems` is saved and shown in the main menu but has no use.
+2. **Unused currency.** `gems` is saved but has no use and is no longer shown in the main menu.
 3. **Dead code.** `CollectionService.next_unowned_egg` and generic
    `can_enter_training_contest` / `complete_training_contest` are unused. Flight-specific
    wrappers in `GameState` duplicate the generic path.

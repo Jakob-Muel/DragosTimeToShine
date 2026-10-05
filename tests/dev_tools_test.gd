@@ -17,8 +17,12 @@ func _run() -> void:
 	await process_frame
 	var lab_label: String = root.get_node("Localization").text("NAV_DRAGON_LAB")
 
+	# The Dragon Lab lives in Settings, never on the main menu.
 	BUILD_INFO.dev_tools_override = 0
 	scene.call("_show_main_menu")
+	await process_frame
+	assert(_find_button(scene, lab_label) == null, "The main menu never shows the Dragon Lab button.")
+	scene.call("_show_settings")
 	await process_frame
 	assert(_find_button(scene, lab_label) == null, "Release builds must not show the Dragon Lab button.")
 	scene.call("_show_dragon_lab")
@@ -27,9 +31,13 @@ func _run() -> void:
 	BUILD_INFO.dev_tools_override = 1
 	scene.call("_show_main_menu")
 	await process_frame
-	assert(_find_button(scene, lab_label) != null, "Debug builds show the Dragon Lab button.")
-	scene.call("_show_dragon_lab")
-	assert(scene.get("current_screen") == "dragon_lab", "Debug builds open the Dragon Lab.")
+	assert(_find_button(scene, lab_label) == null, "The main menu stays clean with dev tools on.")
+	scene.call("_show_settings")
+	await process_frame
+	var lab_button := _find_button(scene, lab_label)
+	assert(lab_button != null, "Debug builds show the Dragon Lab button in Settings.")
+	lab_button.pressed.emit()
+	assert(scene.get("current_screen") == "dragon_lab", "The Settings button opens the Dragon Lab.")
 
 	BUILD_INFO.reset_for_tests()
 	assert(BUILD_INFO.dev_tools_enabled() == OS.is_debug_build(), "Automatic mode follows the build type.")
@@ -77,7 +85,11 @@ func _test_version_label_toggle(scene: Control, lab_label: String) -> void:
 	BUILD_INFO.set_dev_tools_enabled(false)
 	scene.call("_show_main_menu")
 	await process_frame
+	scene.call("_show_settings")
+	await process_frame
 	assert(_find_button(scene, lab_label) == null, "Dev tools off hides the Dragon Lab button.")
+	scene.call("_show_main_menu")
+	await process_frame
 	var version := _find_named(scene, "VersionLabel") as Label
 	assert(version != null, "The main menu has a version label.")
 	assert(not version.text.contains("DEV"), "The DEV tag is hidden while dev tools are off.")
@@ -89,9 +101,11 @@ func _test_version_label_toggle(scene: Control, lab_label: String) -> void:
 		version.gui_input.emit(click)
 	await process_frame
 	assert(BUILD_INFO.dev_tools_enabled(), "Tapping the version label turns dev tools on.")
-	assert(_find_button(scene, lab_label) != null, "The menu rebuilds with the Dragon Lab button.")
 	version = _find_named(scene, "VersionLabel") as Label
 	assert(version.text.contains("DEV"), "The DEV tag shows while dev tools are on.")
+	scene.call("_show_settings")
+	await process_frame
+	assert(_find_button(scene, lab_label) != null, "Settings now offers the Dragon Lab button.")
 
 
 func _find_named(node: Node, node_name: String) -> Node:

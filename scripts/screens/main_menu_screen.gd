@@ -3,6 +3,10 @@ extends GameScreen
 const ISLAND_TEXTURE := preload("res://assets/art/comic/universal_island.png")
 const BUILD_INFO := preload("res://scripts/build_info.gd")
 
+const ACTION_BUTTON_HEIGHT := 104.0
+const ACTION_BUTTON_GAP := 16.0
+const ACTIONS_HEIGHT := ACTION_BUTTON_HEIGHT * 3.0 + ACTION_BUTTON_GAP * 2.0
+
 
 func build() -> void:
 	var top_y := safe_top_y(30.0)
@@ -42,7 +46,8 @@ func build() -> void:
 	)
 	add_child(dragon)
 
-	var action_y := clampf(canvas_size.y - 420.0, 850.0, 1100.0)
+	# The three hub buttons sit directly above the version label at every screen height.
+	var action_y := safe_footer_y - 56.0 - ACTIONS_HEIGHT
 	var greeting_y := action_y - 112.0
 	_build_greeting(greeting_y)
 	_build_actions(action_y)
@@ -79,13 +84,6 @@ func _build_top_bar(top_y: float) -> void:
 	WidgetFactory.add_resource_pill(
 		self,
 		Vector2(30, top_y),
-		GameState.gems,
-		"gem",
-		UiTokens.PINK_DARK
-	)
-	WidgetFactory.add_resource_pill(
-		self,
-		Vector2(512, top_y),
 		GameState.gold,
 		"coin",
 		UiTokens.GOLD_DARK
@@ -93,7 +91,7 @@ func _build_top_bar(top_y: float) -> void:
 
 	var settings_button := WidgetFactory.small_button(
 		"⚙",
-		Rect2(319, top_y, 82, 82),
+		Rect2(608, top_y, 82, 82),
 		UiTokens.CREAM
 	)
 	settings_button.add_theme_font_size_override("font_size", 35)
@@ -159,9 +157,11 @@ func _build_greeting(y: float) -> void:
 
 
 func _build_actions(y: float) -> void:
+	var row_step := ACTION_BUTTON_HEIGHT + ACTION_BUTTON_GAP
+
 	var den_button := WidgetFactory.button(
 		tr_text("NAV_DEN"),
-		Rect2(52, y, 616, 106),
+		Rect2(52, y, 616, ACTION_BUTTON_HEIGHT),
 		UiTokens.PINK,
 		UiTokens.PINK_DARK
 	)
@@ -169,10 +169,9 @@ func _build_actions(y: float) -> void:
 	add_child(den_button)
 	WidgetFactory.add_button_caption(den_button, tr_text("NAV_DEN_CAPTION"))
 
-	var lower_y := y + 128.0
 	var shop_button := WidgetFactory.button(
 		tr_text("NAV_SHOP"),
-		Rect2(52, lower_y, 298, 106),
+		Rect2(52, y + row_step, 616, ACTION_BUTTON_HEIGHT),
 		UiTokens.GREEN,
 		Color("#32654b")
 	)
@@ -180,36 +179,12 @@ func _build_actions(y: float) -> void:
 	add_child(shop_button)
 	WidgetFactory.add_button_caption(shop_button, tr_text("SHOP_CAPTION"))
 
-	var contest_button := WidgetFactory.button(
-		tr_text("NAV_CONTEST"),
-		Rect2(370, lower_y, 298, 106),
+	var arena_button := WidgetFactory.button(
+		tr_text("NAV_ARENA"),
+		Rect2(52, y + row_step * 2.0, 616, ACTION_BUTTON_HEIGHT),
 		UiTokens.GOLD,
 		UiTokens.GOLD_DARK
 	)
-	contest_button.pressed.connect(navigate.bind("flight_select", {}))
-	add_child(contest_button)
-	WidgetFactory.add_button_caption(contest_button, tr_text("CONTEST_CAPTION"))
-
-	# The Dragon Lab is a developer tool; release builds give its space to the shooter.
-	var show_dev_tools := BUILD_INFO.dev_tools_enabled()
-	var shooter_button := WidgetFactory.button(
-		tr_text("NAV_FLAME_RUN"),
-		Rect2(52, y + 256.0, 298 if show_dev_tools else 616, 82),
-		Color("#f47a4f"),
-		Color("#a9433c")
-	)
-	shooter_button.add_theme_font_size_override("font_size", 22)
-	shooter_button.pressed.connect(navigate.bind("training_session", {"talent_id": "element_power", "return_route": "main"}))
-	add_child(shooter_button)
-
-	if not show_dev_tools:
-		return
-	var dragon_lab_button := WidgetFactory.button(
-		tr_text("NAV_DRAGON_LAB"),
-		Rect2(370, y + 256.0, 298, 82),
-		UiTokens.LILAC,
-		Color("#6d5085")
-	)
-	dragon_lab_button.add_theme_font_size_override("font_size", 22)
-	dragon_lab_button.pressed.connect(navigate.bind("dragon_lab", {}))
-	add_child(dragon_lab_button)
+	arena_button.pressed.connect(navigate.bind("arena", {}))
+	add_child(arena_button)
+	WidgetFactory.add_button_caption(arena_button, tr_text("NAV_ARENA_CAPTION"))
