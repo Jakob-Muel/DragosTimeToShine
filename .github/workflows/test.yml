@@ -1,0 +1,69 @@
+name: Test
+
+# Plays both projects on a virtual screen and checks that the web build still exports.
+# Nothing is published from here. The GitHub Pages site was last deployed from the old game.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.6.1-stable
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Den care, path: ., part: care }
+          - { name: Den running, path: ., part: run }
+          - { name: Den bodies, path: ., part: bodies }
+          - { name: Dragon generator, path: dragon-generator/project, part: "" }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cache/dragos-godot
+            ~/.local/share/godot/export_templates/4.6.1.stable
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}
+
+      - name: Download Godot 4.6.1
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: .github/scripts/install_godot.sh
+
+      - name: Install a virtual screen
+        run: sudo apt-get update -q && sudo apt-get install -yq xvfb libgl1-mesa-dri libxcursor1 libxinerama1 libxi6 libxrandr2
+
+      - name: Import assets
+        timeout-minutes: 10
+        run: ~/.cache/dragos-godot/godot --headless --editor --import --path "${{ matrix.path }}"
+
+      - name: Play test
+        timeout-minutes: 10
+        run: xvfb-run -a ~/.cache/dragos-godot/godot --path "${{ matrix.path }}" --script res://tests/play_test.gd -- ${{ matrix.part }}
+
+      - name: Check the web export
+        timeout-minutes: 5
+        run: |
+          cd "${{ matrix.path }}"
+          mkdir -p build/web
+          ~/.cache/dragos-godot/godot --headless --path . --export-release "Web" build/web/index.html
+          test -n "$(find build/web -name '*.wasm' -print -quit)"

@@ -1,131 +1,36 @@
 # Drago's Time to Shine
 
-A Godot 4.6 prototype of a cozy dragon care, breeding and training game for **Android and
-iOS**. The web build is only a review channel.
+A dragon care and breeding game for kids, made with Godot 4.6.1. This is the new game, started over in December 2026.
 
-## Current prototype loop
+- This folder is the game: the den in live 3D. Open `project.godot` in Godot.
+- `dragon-generator/project/` is a separate Godot project: the screen for making and changing dragons. It is not part of the den yet.
+- The old game, with all its code, art and documents, is on the branch `archive/old-game`.
 
-1. Start a new game with **one free egg**. Press **Hatch now** to meet your first dragon immediately.
-2. Visit your dragon in its habitat. Later, choose **Den → Dragons** or **Eggs** to manage your collection.
-3. Select a dragon and press **Feed** to drop a berry. The dragon walks over
-   with a paper-sprite bob, eats it, and gains care/hunger progress.
-4. Press **Groom** for a close-up care view. Drag the comb inside the
-   framed grooming area. Clean and stretching react over the dragon's visible body.
-5. Choose **Contest**, pick a dragon, and open its Flight hub. In **Flight Training**, tap
-   to flap between rock spikes. Each cleared obstacle awards one XP, every ten XP adds one
-   Flight Level, and training continues until the dragon hits an obstacle.
-6. Reach Flight Level 5 to unlock the first **Flight Contest** (50 m). Later goals are
-   70 m (Level 7) and 100 m (Level 10). Each win awards one gold coin.
-   **Element Power** training (main menu) is a top-down shooter in which the dragon fires
-   automatically.
-7. Open **Shop** from the main menu and spend one gold coin on a **Dragon Egg**.
-   It contains a random base dragon with individual attribute potentials. Start incubation and walk 5,000 steps
-   to reveal it. Desktop/web builds provide a test-step button.
-8. Select the new dragon in the den to visit its island. Care, grooming, flight XP, and contest progress remain attached to
-   the selected dragon.
+## The den
 
-Game state is saved locally between sessions.
+The den in live 3D, with any dragon from the generator. Godot 4.6.1, offline.
+Look after the dragon from above, or press Run! and play as the dragon: run, jump, glide.
 
-Use the gear button on the main menu to open **Settings**, switch between
-English and German, or reset all game progress after a confirmation step.
-Older saves gain individual attribute potentials while retaining their dragons and progress.
-Multiple dragons of the same type are supported. Open **Stats / Werte** in a dragon’s
-habitat to train attack power, attack speed, and movement speed up to their limits.
-Fusion lets you select one parent’s potential per attribute; offspring start untrained.
+**Controls.** Den: tap to walk, tap the dragon to pet it, Feed, Groom, New (another random dragon). Running: left thumb steers, right thumb looks around, Jump (hold it to glide). Keyboard: WASD or arrows, space, V switches the view, drag to look.
 
-## Run
+- `scripts/den.gd` the game: care, berries, input. `hero.gd` running, jumping, gliding. `den_camera.gd` both views and the flight between them. `world.gd` builds the den. `hud.gd` buttons, bars, stick, English and German.
+- `scripts/dragon_model.gd` builds a dragon and its 33 bones from its genes. `dragon_motion.gd` moves the bones. There are no recorded animations: feet are planted on the ground and everything follows from speed, turning and falling, so new parts and changed bodies move by themselves.
+- `scripts/dragon_genes.gd` and `dragon_palette.gd` come from the generator, unchanged. The same genes give the same dragon.
+- `shaders/` make the look, a sharp early-2000s 3D platformer: `dragon` and `world` paint in four tones per colour that melt softly into each other, `ink` draws thin outlines, `screen` smooths the edges. To make the shading softer or harder, change the `smoothstep` ranges in `tone_of` (dragon) and `light` (world).
+- The 3D picture (`View` in `main.tscn`) has its own resolution, `SHARPNESS` in `den.gd`; it steps down by itself when a device cannot keep up. `hud.gd` draws the menu over it in full screen resolution, with colours at the top of the file.
+- Feel: `RUN`, `JUMP`, `GRAVITY_*`, `GLIDE_*` at the top of `hero.gd`; `RIDE_DISTANCE`, `RIDE_PITCH`, `DEN_SCALE` in `den_camera.gd`.
 
-Open this folder in Godot 4.6 and run the project, or launch it from a terminal:
+**Changing the art** (`pip install numpy scipy scikit-image fast-simplification opencv-python-headless pillow`), about 20 seconds in all:
 
-```sh
-/Applications/Godot.app/Contents/MacOS/Godot --path .
-```
+    cd art-source
+    python3 rig_export.py /tmp/dragons      # parts.py holds the shapes; same shapes as the generator
+    python3 world_export.py /tmp/world      # the den: layout at the top of the file
+    python3 icons.py ../assets              # menu pictures (SVG)
+    python3 extras.py ../assets             # running sounds
+    cd .. && godot --headless --path . --script res://tools/build_meshes.gd -- /tmp/dragons /tmp/world
 
-The UI is authored on a 720-pixel-wide logical canvas and rendered at each
-device's native resolution. The logical height adapts to the phone's aspect
-ratio, keeping text and controls at readable sizes without letterboxing or
-crushing a device-sized framebuffer into a preview window. On iOS and Android,
-top headers and menu resources also use the system safe-area inset so they stay
-below notches, camera cutouts, and the Dynamic Island. The grooming view also
-switches to a compact vertical arrangement on shorter phones.
+A new horn, wing or tail in `parts.py` gets its bones by itself. New patterns also need a few lines in `shaders/dragon.gdshader`.
 
-The responsive layouts are tested at 750×1334 (iPhone SE), 1179×2556
-(current iPhone Pro), 1080×2160 (compact Android), and 1080×2400 (tall
-Android). Android and iOS export presets are included; platform signing and
-toolchains still need to be configured on the export machine.
+**Test:** `godot --path . --script res://tests/play_test.gd -- care` (or `run`, `bodies`; add `--shots=DIR`).
 
-For iOS, install Godot 4.6.1 and its export templates, then run
-`tools/repair_godot_ios_template.sh` once on a new Mac. After that, Godot's normal
-**Export Project** flow produces an Xcode project that builds for both an arm64 iPhone
-and an arm64 Simulator without manual linker edits. Use `tools/export_ios.sh debug`
-when you also want the full device-and-Simulator validation pass.
-
-## Project documentation
-
-AI agents: start with [AGENTS.md](AGENTS.md). Current state and plan:
-[Status](docs/STATUS.md), [Roadmap](docs/ROADMAP.md),
-[Product decisions](docs/PRODUCT_DECISIONS.md).
-
-- [DraGO: Produktanforderungen und Implementierungsplan (Originalbericht)](docs/requirements/DRAGO_PRODUKTANFORDERUNGEN_UND_IMPLEMENTIERUNGSPLAN.html)
-
-- [Soll-Ist-Abgleich zum Produktbericht](docs/requirements/SOLL_IST_ABGLEICH.md)
-- [Intended gameplay loop and progression](docs/GAMEPLAY_LOOP.md)
-- [Architecture and module boundaries](docs/ARCHITECTURE.md)
-- [Modular breeding and talent architecture](docs/BREEDING_AND_TALENTS_ARCHITECTURE.md)
-- [Flight training, contest, and reward rules](docs/FLIGHT_GAMEPLAY.md)
-- [Procedural dragons and universal island](docs/UNIFIED_DRAGONS.md)
-- [Comic art direction](docs/COMIC_ART.md)
-- [Frosteros (legacy)](docs/ICE_DRAGON.md)
-- [Native iOS/Android build pipeline](docs/MOBILE_PIPELINE.md)
-- [Step-counter plugin contract](native/README.md)
-
-During assistant work, use only headless Godot checks with an explicit writable
-log file (for example `--headless --log-file /tmp/dragos-test.log`). Do not launch
-windowed Godot, the editor, or screenshot/render checks unless the user requests
-a visual run; these launches interrupt their other work. Do not stop an existing
-Godot process. A captured macOS crash from an assistant-launched graphical process
-occurred during AppKit application registration, before game startup.
-
-Run all headless test suites (fails fast on errors, one timeout per suite):
-
-```sh
-tests/run_tests.sh
-```
-
-The runner finds Godot in `/Applications`, in `PATH`, or via `GODOT=/path/to/godot`.
-`tests/run_tests.sh --graphics` also runs the rendering suites. Details are in `AGENTS.md`.
-
-## Installable Web App
-
-The **Web PWA** export produces an installable, portrait-mode web app in
-`build/web`. It runs as a standalone home-screen app and caches the game for
-offline use after the first successful load.
-
-Export it locally after installing the Godot 4.6.1 export templates:
-
-```sh
-mkdir -p build/web
-/Applications/Godot.app/Contents/MacOS/Godot \
-  --headless --path . \
-  --export-release "Web PWA" build/web/index.html
-```
-
-The included `deploy-pages.yml` workflow exports and deploys the PWA whenever
-the `main` branch is pushed to GitHub. In the repository's **Settings → Pages**
-screen, select **GitHub Actions** as the publishing source.
-
-On iPhone or iPad, open the deployed HTTPS page in Safari and choose
-**Share → Add to Home Screen**. On Android, use the browser's
-**Install app** or **Add to Home screen** command.
-
-## Adding a language
-
-All player-facing labels use translation keys. To add another language:
-
-1. Open `localization/strings.json`.
-2. Copy the `en` object to a new locale code such as `fr`.
-3. Translate its values while leaving the keys unchanged.
-
-The localization autoload registers every locale in that catalog with Godot's
-`TranslationServer`. The language button on the main menu automatically cycles
-through the available locale codes. English and German are included.
+**iPhone:** open in Godot 4.6.1, Project > Export > iOS. It installs beside the other builds.

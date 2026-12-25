@@ -1,0 +1,266 @@
+extends SceneTree
+## Plays the den like a child would, through real touches, and checks the result.
+## Run: godot --path . --script res://tests/play_test.gd -- care   (or: run, bodies; no word runs all three)
+## Add --shots=DIR for screenshots and --size=WxH for another screen.
+
+var den: Node3D
+var fails := 0
+var shots := ""
+var hero: Hero
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func check(ok: bool, what: String) -> void:
+	print(("ok    " if ok else "FAIL  ") + what)
+	fails += 0 if ok else 1
+
+
+func touch(at: Vector2, down: bool, finger := 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = finger
+	e.pressed = down
+	e.position = at
+	root.push_input(e, true)
+
+
+func slide(at: Vector2, finger := 0) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = finger
+	e.position = at
+	root.push_input(e, true)
+
+
+func tap(at: Vector2) -> void:
+	touch(at, true)
+	await wait(0.05)
+	touch(at, false)
+
+
+func wait(seconds: float) -> void:
+	await create_timer(seconds).timeout
+
+
+func shot(name: String) -> void:
+	if shots != "":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("%s/%s.png" % [shots, name])
+
+
+func wait_for(test: Callable, seconds: float) -> bool:
+	var left := seconds
+	while left > 0.0 and not test.call():
+		await wait(0.05)
+		left -= 0.05
+	return test.call()
+
+
+func place(at: Vector3, toward: Vector3) -> void:
+	at.y = den.world.ground_height(at) + 0.02
+	hero.position = at
+	hero.velocity = Vector3.ZERO
+	hero.speed = 0.0
+	hero.face(toward)
+	den.camera.yaw = hero.heading
+	await wait(0.2)
+
+
+func _run() -> void:
+	var parts: Array[String] = []
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shots="):
+			shots = arg.trim_prefix("--shots=")
+		elif not arg.begins_with("--"):
+			parts.append(arg)
+	seed(7)
+	den = load("res://main.tscn").instantiate()
+	den.adapt = false
+	var id := "_".join(parts)
+	den.care.save_path = "user://test_care_%s.json" % id
+	den.dragon_path = "user://test_dragon_%s.json" % id
+	DirAccess.remove_absolute(den.care.save_path)
+	DirAccess.remove_absolute(den.dragon_path)
+	root.add_child(den)
+	hero = den.hero
+	await wait(0.4)
+	if parts.is_empty() or "care" in parts:
+		await _care()
+	if parts.is_empty() or "run" in parts:
+		await _running()
+	if parts.is_empty() or "bodies" in parts:
+		await _bodies()
+	print("FAILED: %d" % fails if fails else "ALL PASSED")
+	quit(1 if fails else 0)
+
+
+func _care() -> void:
+	var care: Care = den.care
+	await shot("den")
+	var goal := Vector3(1.8, 0, 1.5)
+	await tap(den.screen_point(goal))
+	await wait(0.6)
+	check(den.state == den.State.WALK and hero.speed > 0.8, "tapping the grass makes the dragon walk")
+	check(await wait_for(func() -> bool: return den.state != den.State.WALK, 6.0) and den.flat(hero.position - goal).length() < 0.8, "it arrives where the finger tapped")
+	var food: float = care.needs.food
+	await tap(den.hud.rect_of("feed").get_center())
+	check(den.berries.size() == 1, "Feed drops a berry")
+	check(await wait_for(func() -> bool: return den.state == den.State.EAT, 12.0), "the dragon walks to the berry and eats")
+	await wait(0.5)
+	var mouth: Vector3 = hero.to_global(hero.motion.mouth())
+	check(den.berries.size() > 0 and mouth.distance_to(den.berries[0].at) < 0.75, "its mouth is at the berry (%.2f away)" % (mouth.distance_to(den.berries[0].at) if den.berries.size() else 9.0))
+	await shot("eat")
+	check(await wait_for(func() -> bool: return den.berries.is_empty(), 4.0) and care.needs.food > food + 0.15, "eating fills the food bar")
+	await wait_for(func() -> bool: return den.state == den.State.IDLE, 3.0)
+	var love: float = care.needs.love
+	await tap(den.screen_point(hero.position + Vector3(0, 1, 0)))
+	await wait(0.35)
+	check(care.needs.love > love, "petting fills the love bar")
+	await shot("happy")
+	await wait_for(func() -> bool: return den.state == den.State.IDLE, 3.0)
+	await tap(den.hud.rect_of("groom").get_center())
+	check(den.brushing, "Groom takes out the brush")
+	var shine: float = care.needs.shine
+	var spot: Vector2 = den.screen_point(hero.position + Vector3(0, 1.0, 0))
+	touch(spot, true)
+	for i in 60:
+		slide(spot + Vector2(28 * sin(i * 0.8), 12 * cos(i * 0.5)))
+		await process_frame
+	touch(spot, false)
+	check(care.needs.shine > shine + 0.2, "brushing fills the shine bar")
+	await tap(den.hud.rect_of("groom").get_center())
+	check(not den.brushing, "Groom puts the brush away")
+	await tap(den.hud.rect_of("new").get_center())
+	var name: String = den.genes.name
+	check(name != "Blaze", "New brings another dragon")
+	await wait(0.4)
+	await shot("new")
+	check(den._load_dragon().to_data().hash() == JSON.parse_string(JSON.stringify(den.genes.to_data())).hash() or den._load_dragon().name == name, "the new dragon is remembered")
+	care.save()
+	var again := Care.new()
+	again.save_path = care.save_path
+	again.load_saved()
+	check(absf(again.needs.shine - care.needs.shine) < 0.01, "progress survives closing the app")
+
+
+func _running() -> void:
+	await tap(den.hud.rect_of("run").get_center())
+	await wait(1.4)
+	check(den.riding and den.camera.ride == 1.0, "Run! switches to the view behind the dragon")
+	check(den.camera.global_position.distance_to(hero.global_position) > 6.0, "the camera finds room behind the dragon at the cave")
+	await shot("start")
+	await place(Vector3(0.6, 0, 1), Vector3(0, 0, 1))
+	var from := hero.position
+	var thumb := Vector2(60, den.hud._view().y - 90)
+	touch(thumb, true, 0)
+	slide(thumb + Vector2(0, -34), 0)
+	await wait(0.5)
+	check(hero.speed > 5.0 and (hero.position - from).normalized().dot(Vector3(0, 0, 1)) > 0.9, "pushing the stick up runs forward")
+	await shot("run")
+	var way := hero.heading
+	slide(thumb + Vector2(34, -6), 0)
+	await wait(0.35)
+	check(wrapf(hero.heading - way, -PI, PI) < -0.5, "pushing it right turns right")
+	await shot("turn")
+	touch(thumb, false, 0)
+	check(await wait_for(func() -> bool: return hero.speed < 0.1, 1.0), "letting go stops the dragon")
+	await place(Vector3(0.6, 0, 4), Vector3(0, 0, 1))
+	touch(thumb, true, 0)
+	slide(thumb + Vector2(0, -34), 0)
+	var jump: Vector2 = den.hud.jump_center()
+	touch(jump, true, 1)
+	await wait(0.06)
+	touch(jump, false, 1)
+	var ground := hero.position.y
+	var small := 0.0
+	for i in 14:
+		small = maxf(small, hero.position.y - ground)
+		await wait(0.05)
+	await wait_for(func() -> bool: return hero.is_on_floor(), 2.0)
+	ground = hero.position.y
+	touch(jump, true, 1)
+	var high := 0.0
+	var glided := false
+	var air := 0.0
+	await wait_for(func() -> bool: return not hero.is_on_floor(), 1.0)
+	while not hero.is_on_floor():
+		await process_frame
+		air = maxf(air, hero._since_ground)
+		high = maxf(high, hero.position.y - ground)
+		if hero.gliding and not glided and hero._since_ground > 0.75:
+			glided = true
+			await shot("glide")
+	touch(jump, false, 1)
+	check(small > 0.3 and high > small + 0.4, "a short tap jumps low (%.1f), holding jumps high (%.1f)" % [small, high])
+	check(glided and air > 1.0, "holding jump glides (%.1f s in the air)" % air)
+	touch(thumb, false, 0)
+	var yaw: float = den.camera.yaw
+	var look := Vector2(den.hud._view().x * 0.75, den.hud._view().y * 0.45)
+	touch(look, true, 2)
+	slide(look - Vector2(60, 0), 2)
+	touch(look - Vector2(60, 0), false, 2)
+	check(absf(wrapf(den.camera.yaw - yaw, -PI, PI)) > 0.3, "sliding a finger looks around")
+	# run against everything for a while: never leave the den, never fall through
+	var worst := 0.0
+	var lowest := 9.0
+	touch(thumb, true, 0)
+	for i in 60:
+		if i % 5 == 0:
+			slide(thumb + Vector2.from_angle(randf() * TAU) * 34, 0)
+			hero.jump_pressed()
+		if i % 15 == 0:
+			await place(Vector3(randf_range(-12, 12), 0, randf_range(-16, 16)), Vector3(randf() - 0.5, 0, randf() - 0.5))
+		await wait(0.05)
+		worst = maxf(worst, den.world.rim(hero.position))
+		lowest = minf(lowest, hero.position.y - den.world.ground_height(hero.position))
+	touch(thumb, false, 0)
+	hero.jump_released()
+	check(worst < 0.97 and lowest > -0.4, "wild running never leaves the den or sinks into the ground (%.2f, %.2f)" % [worst, lowest])
+	for corner: Vector3 in [Vector3(0, 0, -4), Vector3(9, 0, -3)]:
+		await place(corner, Vector3(0.3, 0, -1))
+		touch(thumb, true, 0)
+		slide(thumb + Vector2(0, -34), 0)
+		await wait(0.9)
+		await shot("cave" if corner.x == 0 else "ledge")
+		touch(thumb, false, 0)
+	check(hero.position.z > -9.5 or absf(hero.position.x) > 2.0, "the cave's back wall holds")
+	await tap(den.hud.den_rect().get_center())
+	await wait(1.3)
+	check(not den.riding and den.camera.ride == 0.0, "Den switches back to the view from above")
+
+
+## Planted feet must stand still on the ground, for every body and at every speed.
+func _bodies() -> void:
+	den.set_riding(true)
+	for body in 4:
+		var genes: DragonGenes = den.genes.copy()
+		genes.genes.body = body
+		genes.name = genes.choice("body")
+		den.show_dragon(genes)
+		for pace: float in [1.7, 3.8, 7.0]:
+			var motion := DragonMotion.new()
+			motion.setup(hero.model)
+			motion.speed = pace
+			for i in 90:
+				motion.update(1.0 / 60.0)
+			var slip := 0.0
+			var depth := 0.0
+			var count := 0
+			var before := {}
+			for i in 60:
+				motion.update(1.0 / 60.0)
+				for leg in DragonMotion.LEGS:
+					var lower: int = hero.model.bones[leg[0] + "leg" + leg[1]]
+					var foot: Vector3 = motion._spots[lower - 1] + motion._turns[lower - 1] * (hero.model.pivots[lower] - hero.model.pivots[lower - 1]) + motion._turns[lower] * (hero.model.pivots[lower + 1] - hero.model.pivots[lower])
+					var beat := fposmod(motion._phase - lerpf(DragonMotion.WALK_BEAT[leg], DragonMotion.RUN_BEAT[leg], motion._run), 1.0)
+					var down := beat < lerpf(0.64, 0.33, motion._run)
+					depth = maxf(depth, hero.model.pivots[lower + 1].y - foot.y)
+					if down and before.has(leg):
+						slip += absf((foot.z - before[leg]) - pace / 60.0) * 60.0
+						count += 1
+					if down:
+						before[leg] = foot.z
+					else:
+						before.erase(leg)
+			check(slip / count < pace * 0.22 and depth < 0.06, "%s at %.1f: feet stay planted (slip %.2f, depth %.2f)" % [genes.name, pace, slip / count, depth])
