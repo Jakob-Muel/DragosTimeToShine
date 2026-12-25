@@ -66,26 +66,31 @@ dragons start at 10. Shop/starter potentials roll 30 to 100 (provisional). In fu
 player picks, per attribute, which parent supplies the potential. Trained values are never
 inherited. Parents are never consumed.
 
-### D-10 Product = native Android and iOS apps (2026-09-23)
+### D-10 Product = native mobile apps, iOS first (2026-09-23)
 **Highest-priority constraint when scoping any task.** The game ships as native mobile
-apps on **both Android and iOS** (Google Play and App Store). Godot is the engine, not the
-product platform. Consequences:
+apps. Godot is the engine, not the product platform. Priority order:
 
-- Android is a first-class target, not optional follow-up work after iOS. Every feature
-  must work on both, including platform services (HealthKit on iOS, Health Connect on
-  Android) behind one shared API.
-- The PWA/web build is only a fast review channel. Never scope a feature around
-  browser-only behavior, and never treat "works in the web build" as done.
-- Desktop runs (editor, headless tests) are development tools, not a target.
+1. **iOS (iPhone)** is the primary platform. The reference test device is Jakob's
+   **iPhone 16 Pro** (1206 x 2622 px, Dynamic Island). Every feature is judged on the
+   iPhone, and device testing happens there throughout development.
+2. **Android** ships too, but is tested on a device only shortly before 1.0. Until then,
+   keep the code Android-compatible (platform services behind a shared API with a
+   fallback, no iOS-only assumptions in game code), but schedule no Android-specific work
+   such as the Health Connect plugin or Android device passes.
+3. **Web build and desktop runs** (editor, Mac, headless tests) are development tools for
+   quick testing only. Never scope a feature around browser or desktop behavior, and never
+   treat "works in the web build" or "works on my Mac" as done.
+
+Consequences for every task:
+
 - Design for touch only: no hover, no keyboard shortcuts, no right click. Tap targets sized
   for children's fingers.
-- Respect phone constraints: portrait layout, safe areas and notches on both platforms,
-  Android back button/gesture, app pause/resume and backgrounding, mid-range Android
-  performance and memory, app size limits.
-- Store readiness is part of scope: permissions and privacy texts for both stores,
-  child-directed app rules (Google Play Families policy, Apple Kids category guidance).
+- Respect phone constraints: portrait layout, safe areas and the Dynamic Island, app
+  pause/resume and backgrounding, performance, memory and app size.
+- Store readiness is part of scope: App Store privacy labels and Kids category rules first;
+  Google Play (Families policy, data safety) before 1.0.
 
-This overrides the report's "iPhone only" target.
+This overrides the report's "iPhone only" target by adding Android for 1.0.
 
 ### D-11 Dev mode on and off per device (2026-10-05)
 Developer tools (Dragon Lab, and later other debug screens) must be visible to the developer

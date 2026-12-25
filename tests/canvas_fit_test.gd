@@ -13,7 +13,7 @@ func _run() -> void:
 	root.add_child(canvas)
 
 	# Phones: full width, logical height follows the aspect ratio, no side margins.
-	for phone: Vector2 in [Vector2(750, 1334), Vector2(1179, 2556), Vector2(1080, 2160), Vector2(1080, 2400)]:
+	for phone: Vector2 in [Vector2(1206, 2622), Vector2(750, 1334), Vector2(1179, 2556), Vector2(1080, 2160), Vector2(1080, 2400)]:
 		canvas.fit_to(phone)
 		assert(is_equal_approx(canvas.scale.x, phone.x / 720.0), "Phones fit by width (%s)." % phone)
 		assert(canvas.position == Vector2.ZERO, "Phones have no side margins (%s)." % phone)

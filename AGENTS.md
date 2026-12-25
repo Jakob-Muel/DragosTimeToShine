@@ -11,10 +11,11 @@ in short minigames, enter peaceful contests, hatch eggs by walking real steps
 (HealthKit on iOS, test button on desktop/web), and breed new dragons whose appearance is
 generated procedurally from a seed.
 
-**The product is a native mobile game for Android and iOS** (Google Play and App Store).
-Godot is only the engine. Both platforms are first-class; this is the most important
-constraint when you scope or design any task (see decision D-10). A PWA web build exists
-purely as a fast review channel (GitHub Pages, deployed on every push to `main`).
+**The product is a native mobile game: iOS first, Android before 1.0** (App Store, then
+Google Play). Godot is only the engine. This is the most important constraint when you
+scope or design any task (decision D-10). The reference device is an **iPhone 16 Pro**.
+Android stays code-compatible but is only device-tested shortly before 1.0. The PWA web
+build and desktop runs are quick-testing tools only (GitHub Pages deploys from `main`).
 
 Target players: children around 6 and 11.
 
@@ -36,11 +37,11 @@ and record the answer in `PRODUCT_DECISIONS.md`.
 
 ## 3. Non-negotiable product rules (short form)
 
-- **Android and iOS are the product.** Every feature must work on both phones, with touch
-  input, portrait layout, safe areas, Android back handling and app pause/resume in mind.
-  Platform APIs (steps, haptics, notifications, purchases) need an implementation or a
-  graceful fallback on both platforms behind one shared service. Web and desktop are
-  development tools only; "works in the browser" is not done.
+- **The iPhone is the product.** Judge every feature on the iPhone 16 Pro: touch input,
+  portrait layout, Dynamic Island safe area, app pause/resume. Keep Android possible
+  (platform APIs behind one shared service with a fallback, no iOS-only game code), but do
+  not schedule Android-only work before the 1.0 phase. Web and desktop are quick-testing
+  tools only; "works in the browser" or "works on the Mac" is not done.
 - **Engine stays Godot.** Do not propose or start a SwiftUI/SpriteKit rewrite.
 - **No Pokémon-style battles and no PvP.** No turn-based dragon-vs-dragon fights, no
   opponent ladder. Action minigames that contain combat mechanics are allowed
@@ -200,8 +201,9 @@ docs/                   Design and architecture docs (index in section 9)
   with a minimum of 1280 units. Wider windows (tablets, foldables, desktop) are fitted by
   height and centered with side margins, so layouts only ever need to handle 720 x 1280
   and taller.
-  Respect the safe area (`GameScreen.safe_top_inset`, `safe_top_y()`, provided by `GameCanvas`). Test layouts at 750x1334,
-  1179x2556, 1080x2160 and 1080x2400, plus one tablet size such as 1536x2048.
+  Respect the safe area (`GameScreen.safe_top_inset`, `safe_top_y()`, provided by `GameCanvas`). Test layouts at 1206x2622
+  (iPhone 16 Pro, reference), 750x1334, 1179x2556, 1080x2400 and one tablet size such as
+  1536x2048.
 - Colors and fonts come from `scripts/ui/ui_tokens.gd`; widgets from `WidgetFactory`.
 - New critical behavior gets an assertion in an existing or new headless test.
 - Keep docs in English (the original requirements report stays German). Update
@@ -243,9 +245,9 @@ or on a device, what the expected result is).
 ## 11. Definition of done for an agent change
 
 1. Behavior change is covered by a headless test, or you state why it cannot be.
-2. You considered both Android and iOS: touch-only input, layout at the four phone sizes,
-   platform services with a fallback. Anything that still needs a device check is listed
-   in your report.
+2. You considered the iPhone first: touch-only input, layout at the phone sizes (including
+   1206x2622 for the iPhone 16 Pro), safe areas, platform services with a fallback that
+   keeps Android possible. Anything that still needs an iPhone check is in your report.
 3. Both locales have every new key.
 4. Save shape changes are migrated and tested.
 5. The relevant docs (`STATUS.md` at minimum) are updated in the same change.

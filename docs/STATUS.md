@@ -14,7 +14,7 @@ Legend: **Done** works end to end · **Partial** exists with known gaps · **Mis
 | Shop, generic egg for 1 gold | Done | `shop_screen.gd`, `GameState.purchase_egg` | Pool: luma, frost, ember, marina, terra |
 | Egg incubation by steps | Done | `egg_detail_screen.gd`, `step_counter.gd` | 5,000 steps; desktop/web +250 test button; progress never decreases |
 | HealthKit plugin (iOS) | Partial | `ios/plugins/step_counter/`, `native/` | Built and enabled; needs fresh device testing of denial, restart, real walks |
-| Health Connect (Android) | Missing | `native/android/` | Provider source only, no plugin packaging. **Required for launch (D-10)** |
+| Health Connect (Android) | Missing | `native/android/` | Provider source only. Scheduled for the Android phase before 1.0 (M6.8) |
 | Step ledger / allocation | Missing | | Steps count per egg since incubation start; no shared ledger |
 | No-HealthKit alternative | Missing | | Only the desktop/web test button |
 | Den, dragon list, egg list | Done | `den_screen.gd`, `dragon_list_screen.gd`, `egg_list_screen.gd` | Capacity 12 (dragons + eggs) |
@@ -44,7 +44,7 @@ Legend: **Done** works end to end · **Partial** exists with known gaps · **Mis
 | CI and PWA deploy | Done | `.github/workflows/deploy-pages.yml`, `tests/run_tests.sh` | All headless suites on PRs and pushes to `main`, fail-fast runner; Pages deploys from `main` |
 | iOS export | Partial | `tools/export_ios.sh`, `docs/MOBILE_PIPELINE.md` | No TestFlight yet |
 | Android export | Partial | `export_presets.cfg` (Android preset) | Preset exists; no documented device run, no custom Gradle build, no Play test track |
-| Android back button / app lifecycle | Missing | | Back gesture, pause/resume and backgrounding not handled or tested |
+| App lifecycle (pause/resume) | Missing | | Saving on background and step re-query on resume not handled (M1.6); Android back gesture in M6.8 |
 | Accessibility (reduced motion, text size, game speed) | Missing | | |
 | Audio | Missing | | No sound or music |
 
