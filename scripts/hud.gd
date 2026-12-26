@@ -1,6 +1,6 @@
 extends Node2D
 ## Everything drawn over the den: name plate, bars and buttons, or the stick and jump button
-## while running around. Also draws hearts, sparks and the brush.
+## while running around, or the rocks while building. Also draws hearts, sparks and the brush.
 
 signal pressed(id: String)
 signal jump(down: bool)
@@ -10,12 +10,17 @@ const PANEL := [Color(0.24, 0.19, 0.47, 0.90), Color(0.09, 0.06, 0.22, 0.92)]
 const GOLD := [Color("ffeaa0"), Color("c9822a")]
 const CREAM := Color("fff4d6")
 const BUTTONS := [["feed", "berry", "ee5a3c"], ["groom", "brush", "2f9be0"], ["train", "wing", "4fae48"], ["cup", "cup", "f0a02c"]]
-const SIDE_BUTTONS := [["run", "run", "2fa79a"], ["new", "dice", "9a62d8"]]
+const SIDE_BUTTONS := [["run", "run", "2fa79a"], ["new", "dice", "9a62d8"], ["build", "build", "c98a2e"]]
+const BUILD_BUTTONS := [["stone", "7c84a2"], ["wall", "7c84a2"], ["pillar", "7c84a2"], ["boulder", "7c84a2"]]
+const BUILD_SIDE := [["done", "4fae48"], ["run", "2fa79a"]]
+const PICK_BUTTONS := [["turn", "2f9be0"], ["remove", "ee5a3c"]]
 const STICK_REACH := 34.0
 const NEEDS := [["food", "f0483c"], ["shine", "2fb8d8"], ["love", "f060a0"]]
 const WORDS := {
-	"en": {"feed": "Feed", "groom": "Groom", "train": "Train", "cup": "Cup", "soon": "Coming soon!", "full": "%s is full!", "clean": "%s is shiny!", "brush_hint": "Brush %s!", "level": "Level %s!", "lv": "Lv%d", "run": "Run!", "new": "New", "den": "Den", "jump": "Jump", "run_hint": "Hold jump to glide!"},
-	"de": {"feed": "Futter", "groom": "Putzen", "train": "Üben", "cup": "Pokal", "soon": "Kommt bald!", "full": "%s ist satt!", "clean": "%s glänzt!", "brush_hint": "Bürste %s!", "level": "Level %s!", "lv": "Lv%d", "run": "Los!", "new": "Neu", "den": "Höhle", "jump": "Sprung", "run_hint": "Halten zum Gleiten!"},
+	"en": {"feed": "Feed", "groom": "Groom", "train": "Train", "cup": "Cup", "soon": "Coming soon!", "full": "%s is full!", "clean": "%s is shiny!", "brush_hint": "Brush %s!", "level": "Level %s!", "lv": "Lv%d", "run": "Run!", "new": "New", "den": "Den", "jump": "Jump", "run_hint": "Hold jump to glide!",
+		"build": "Build", "done": "Done", "turn": "Turn", "remove": "Remove", "stone": "Stone", "wall": "Wall", "pillar": "Pillar", "boulder": "Boulder", "build_hint": "Tap a square to build!", "no_room": "No room here!", "most": "The den is full of rocks!"},
+	"de": {"feed": "Futter", "groom": "Putzen", "train": "Üben", "cup": "Pokal", "soon": "Kommt bald!", "full": "%s ist satt!", "clean": "%s glänzt!", "brush_hint": "Bürste %s!", "level": "Level %s!", "lv": "Lv%d", "run": "Los!", "new": "Neu", "den": "Höhle", "jump": "Sprung", "run_hint": "Halten zum Gleiten!",
+		"build": "Bauen", "done": "Fertig", "turn": "Drehen", "remove": "Weg", "stone": "Stein", "wall": "Mauer", "pillar": "Säule", "boulder": "Fels", "build_hint": "Tippe auf ein Feld!", "no_room": "Hier ist kein Platz!", "most": "Die Höhle ist voll!"},
 }
 
 var words: Dictionary = WORDS.en
@@ -39,8 +44,10 @@ var _font: FontFile = preload("res://assets/lilita.ttf")
 func setup(den: Node3D) -> void:
 	_den = den
 	words = WORDS.de if OS.get_locale_language() == "de" else WORDS.en
-	for button: Array in BUTTONS + SIDE_BUTTONS + [["den", "den"], ["jump", "jump"], ["food", "berry"], ["shine", "spark"], ["love", "heart"], ["coin", "coin"]]:
+	for button: Array in BUTTONS + SIDE_BUTTONS + [["den", "den"], ["jump", "jump"], ["food", "berry"], ["shine", "spark"], ["love", "heart"], ["coin", "coin"], ["done", "done"], ["turn", "turn"], ["remove", "remove"]]:
 		_icons[button[0]] = load("res://assets/ui_%s.svg" % button[1])
+	for button: Array in BUILD_BUTTONS:
+		_icons[button[0]] = load("res://assets/piece_%s.png" % button[0])
 	for need: Array in NEEDS:
 		_shown[need[0]] = den.care.needs[need[0]]
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -99,6 +106,16 @@ func release(finger: int, point: Vector2) -> void:
 			pressed.emit(id)
 
 
+## The rock whose menu button this finger is dragging upwards, once. Empty if there is none.
+func pull_out(finger: int, point: Vector2) -> String:
+	if finger != _held_by or not Builder.PIECES.has(_held) or point.y > rect_of(_held).position.y - 4.0:
+		return ""
+	var kind := _held
+	_held = ""
+	_held_by = -1
+	return kind
+
+
 ## Moves the stick. Returns how far the looking finger moved.
 func drag(finger: int, point: Vector2) -> Vector2:
 	if finger == _stick_by:
@@ -125,7 +142,12 @@ func let_go() -> void:
 
 
 func _shown_buttons() -> Array[String]:
-	return ["feed", "groom", "train", "cup", "run", "new"]
+	if _den.builder.active:
+		var shown: Array[String] = ["done", "run", "stone", "wall", "pillar", "boulder"]
+		if _den.builder.picked:
+			shown.append_array(["turn", "remove"])
+		return shown
+	return ["feed", "groom", "train", "cup", "run", "new", "build"]
 
 
 func _process(delta: float) -> void:
@@ -162,11 +184,26 @@ func rect_of(id: String) -> Rect2:
 	for i in BUTTONS.size():
 		if BUTTONS[i][0] == id:
 			return button_rect(i)
-	return side_rect(0 if id == "run" else 1)
+		if BUILD_BUTTONS[i][0] == id:
+			return button_rect(i)
+	match id:
+		"turn", "remove":
+			return pick_rect(0 if id == "turn" else 1)
+		"done":
+			return side_rect(0)
+		"run":
+			return side_rect(1 if _den.builder.active else 0)
+		"new":
+			return side_rect(1)
+	return side_rect(2)
 
 
 func side_rect(i: int) -> Rect2:
 	return Rect2(_left() + 236, insets().x + 32 + i * 52, 54, 46)
+
+
+func pick_rect(i: int) -> Rect2:
+	return Rect2(_left() + 81 + i * 72, button_rect(0).position.y - 58, 66, 48)
 
 
 func den_rect() -> Rect2:
@@ -192,6 +229,10 @@ func _draw() -> void:
 	var top := insets().x + 2
 	if _den.riding:
 		_draw_ride()
+		_draw_toast(top)
+		return
+	if _den.builder.active:
+		_draw_build(top)
 		_draw_toast(top)
 		return
 	if _den.care.needs.food < 0.25 and _den.berries.is_empty() and _den.state == 0:
@@ -229,6 +270,14 @@ func _draw_toast(top: float) -> void:
 	var rect := Rect2((_view().x - w) / 2.0, top + 48 - (1.0 - shown) * 6.0, w, 28)
 	_panel(rect, 14, shown)
 	_text(rect.position + Vector2(w / 2.0, 5), _toast, 14, Color(CREAM, shown), 0.5)
+
+
+func _draw_build(top: float) -> void:
+	_panel(Rect2(_left() + 10, top, _width(words.build, 14) + 46, 28), 14)
+	_icon("build", Vector2(_left() + 26, top + 14), 19)
+	_text(Vector2(_left() + 40, top + 5), words.build, 14)
+	for button: Array in BUILD_SIDE + BUILD_BUTTONS + (PICK_BUTTONS if _den.builder.picked else []):
+		_button(button[0], Color(button[1]))
 
 
 func _draw_ride() -> void:
@@ -274,6 +323,9 @@ func _draw_particle(particle: Dictionary) -> void:
 
 func _button(id: String, base: Color) -> void:
 	var rect := rect_of(id)
+	var chosen: bool = _den.builder.active and _den.builder.chosen == id
+	if chosen:
+		base = Color("f0a02c")
 	var down: bool = _held == id or (id == "groom" and _den.brushing)
 	_round(Rect2(rect.position + Vector2(0, 3), rect.size), 12, Color(INK, 0.5), Color(INK, 0.5), 5.0)
 	if down:
@@ -283,7 +335,7 @@ func _button(id: String, base: Color) -> void:
 	_round(rect.grow(-2.4), 9.8, _vivid(base, 0.98 if down else 1.12), _vivid(base, 0.55 if down else 0.68))
 	_round(Rect2(rect.position + Vector2(5, 4), Vector2(rect.size.x - 10, rect.size.y * 0.40)), 7, Color(1, 1, 1, 0.10 if down else 0.36), Color(1, 1, 1, 0.0), 1.5)
 	var middle := rect.position.x + rect.size.x / 2.0
-	_icon(id, Vector2(middle, rect.position.y + 18), 25)
+	_icon(id, Vector2(middle, rect.position.y + 18), 31 if Builder.PIECES.has(id) else 25)
 	_text(Vector2(middle, rect.end.y - 18), words[id], 12, Color.WHITE, 0.5)
 
 

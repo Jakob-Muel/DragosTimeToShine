@@ -6,6 +6,10 @@ const DEN_PITCH := 0.72
 const DEN_FOV := 24.0
 ## Screen pixels per world unit in the den view.
 const DEN_SCALE := 33.0
+## Building: from higher up, so that more of the ground shows.
+const BUILD_PITCH := 1.05
+const BUILD_SCALE := 24.0
+const BUILD_NEARER := 0.82
 const RIDE_PITCH := 0.25
 const RIDE_DISTANCE := 9.6
 
@@ -20,6 +24,11 @@ var riding := false
 var yaw := 0.0
 var pitch := RIDE_PITCH
 
+## 0 = den view, 1 = building view.
+var build := 0.0
+var building := false
+
+var _build_focus := Vector3.ZERO
 var _focus := Vector3.ZERO
 var _behind := Vector3.ZERO
 var _untouched := 9.0
@@ -55,6 +64,32 @@ func set_riding(on: bool) -> void:
 		_untouched = 9.0
 
 
+func set_building(on: bool) -> void:
+	building = on
+	if on:
+		_build_focus = _focus
+		pan(Vector3.ZERO)
+
+
+## Moves the building view over the ground.
+func pan(by: Vector3) -> void:
+	_build_focus = Vector3(clampf(_build_focus.x + by.x, -10.0, 10.0), 0.0, clampf(_build_focus.z + by.z, -9.0, 17.0))
+	if build == 1.0:
+		_focus = _build_focus  # the ground sticks to the finger
+
+
+## Turns menu units into pixels of the 3D picture.
+func pixel(point: Vector2) -> Vector2:
+	return point * Vector2((get_viewport() as SubViewport).size) / view_size
+
+
+## The spot on flat ground under a point on the screen.
+func ground_point(point: Vector2) -> Vector3:
+	var from := project_ray_origin(pixel(point))
+	var way := project_ray_normal(pixel(point))
+	return from + way * (from.y / maxf(0.05, -way.y))
+
+
 func drag(by: Vector2) -> void:
 	yaw = wrapf(yaw - by.x * 0.0105, -PI, PI)
 	pitch = clampf(pitch + by.y * 0.007, -0.12, 1.1)
@@ -83,7 +118,9 @@ func _den_focus() -> Vector3:
 func _process(delta: float) -> void:
 	ride = move_toward(ride, 1.0 if riding else 0.0, delta / 1.1)
 	var t := ride * ride * (3.0 - 2.0 * ride)
-	_focus = _focus.lerp(_den_focus(), 1.0 - exp(-2.6 * delta))
+	build = move_toward(build, 1.0 if building else 0.0, delta / 0.6)
+	var b := build * build * (3.0 - 2.0 * build)
+	_focus = _focus.lerp(_build_focus if building else _den_focus(), 1.0 - exp(-(9.0 if building else 2.6) * delta))
 	var at := hero.get_global_transform_interpolated().origin
 	var up := 1.0 - exp(-(5.0 if hero.is_on_floor() or at.y < _behind.y else 2.2) * delta)
 	_behind = Vector3(at.x, lerpf(_behind.y, at.y, up), at.z)
@@ -98,13 +135,15 @@ func _process(delta: float) -> void:
 	var tall := size.y > size.x
 	var ride_fov := 58.0 if tall else 46.0
 	var den_distance := size.y / DEN_SCALE / (2.0 * tan(deg_to_rad(DEN_FOV) / 2.0))
-	fov = lerpf(DEN_FOV, ride_fov, t)
+	den_distance *= lerpf(1.0, BUILD_NEARER, b)
+	var build_fov := rad_to_deg(2.0 * atan(size.y / BUILD_SCALE / 2.0 / den_distance))
+	fov = lerpf(lerpf(DEN_FOV, build_fov, b), ride_fov, t)
 	var ride_focus := _behind + Vector3(0, 1.55, 0) + _heading(yaw) * 0.5
 	var focus := _focus.lerp(ride_focus, t)
 	var turn := wrapf(yaw, -PI, PI) * t
 	# With a wall or a hill behind it, the camera climbs and looks over it instead of squeezing in.
 	_climb = lerpf(_climb, _needed_climb(ride_focus) if riding else 0.0, 1.0 - exp(-5.0 * delta))
-	var tilt := lerpf(DEN_PITCH, minf(pitch + _climb, 1.35), t)
+	var tilt := lerpf(lerpf(DEN_PITCH, BUILD_PITCH, b), minf(pitch + _climb, 1.35), t)
 	var goal := exp(lerpf(log(den_distance), log(RIDE_DISTANCE), t))
 	var back := -_heading(turn) * cos(tilt) + Vector3.UP * sin(tilt)
 	if t > 0.7:

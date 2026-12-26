@@ -32,6 +32,7 @@ jobs:
           - { name: Den care, path: ., part: care }
           - { name: Den running, path: ., part: run }
           - { name: Den bodies, path: ., part: bodies }
+          - { name: Den building, path: ., part: build }
           - { name: Dragon generator, path: dragon-generator/project, part: "" }
     steps:
       - uses: actions/checkout@v7

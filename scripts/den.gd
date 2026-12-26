@@ -1,5 +1,5 @@
 extends Node3D
-## The den. Two ways to play in the same place: look after the dragon from above, or run around as the dragon.
+## The den. Look after the dragon from above, build with rocks, or run around as the dragon, all in the same place.
 
 enum State { IDLE, WALK, EAT, HAPPY }
 
@@ -22,6 +22,7 @@ var care := Care.new()
 var world := DenWorld.new()
 var hero := Hero.new()
 var camera := DenCamera.new()
+var builder := Builder.new()
 var genes: DragonGenes
 var dragon_path := DRAGON_PATH
 var state := State.IDLE
@@ -76,10 +77,20 @@ func _ready() -> void:
 	view.add_child(camera)
 	camera.make_current()
 	_make_effects()
+	builder.world = world
+	builder.hero = hero
+	builder.camera = camera
+	builder.keep_free = func() -> Array: return berries.map(func(berry: Dictionary) -> Vector3: return berry.at)
+	builder.refused.connect(func(reason: String) -> void: hud.toast(reason))
+	builder.changed.connect(func() -> void:
+		play("land")
+		if builder.picked:
+			_puff(builder.picked.node.position, 10, Color("e6d2a4"), 3.0))
 	genes = _load_dragon()
 	hero.show_dragon(genes)
 	hero.position = Vector3(0, world.ground_height(Vector3(0, 0, -2.2)), -2.2)
 	hero.face(Vector3(0.75, 0, 1))
+	add_child(builder)
 	camera.jump_to_hero()
 	hero.stepped.connect(_on_step)
 	hero.landed.connect(_on_land)
@@ -136,6 +147,7 @@ func _notification(what: int) -> void:
 			if is_node_ready():
 				care.save()
 				hud.let_go()
+				builder.cancel()
 				hero.jump_released()
 		NOTIFICATION_APPLICATION_RESUMED:
 			care.load_saved()
@@ -151,13 +163,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if not hud.press(event.index, event.position) and not riding and event.index == 0:
-				_touch_den(event.position)
+				if builder.active:
+					builder.press(event.position)
+				else:
+					_touch_den(event.position)
 		else:
+			if builder.active and event.index == 0:
+				builder.release(event.position)
 			hud.release(event.index, event.position)
 			brush_pos = Vector2(-999, -999)
 	elif event is InputEventScreenDrag:
 		var look: Vector2 = hud.drag(event.index, event.position)
-		if riding:
+		if builder.active:
+			if event.index == 0:
+				var kind: String = hud.pull_out(event.index, event.position)
+				if kind != "":
+					builder.choose(kind)
+					builder.drag_out(event.position)
+				builder.drag(event.position)
+		elif riding:
 			camera.drag(look)
 		elif brushing and brush_pos.x > -900:
 			_groom(event.position, brush_pos.distance_to(event.position))
@@ -172,6 +196,15 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_V, KEY_TAB:
 				if event.pressed:
 					set_riding(not riding)
+			KEY_B:
+				if event.pressed and not riding:
+					set_building(not builder.active)
+			KEY_R:
+				if event.pressed and builder.active:
+					builder.turn_picked()
+			KEY_DELETE, KEY_BACKSPACE:
+				if event.pressed and builder.active:
+					builder.remove_picked()
 
 
 func _touch_den(point: Vector2) -> void:
@@ -180,7 +213,7 @@ func _touch_den(point: Vector2) -> void:
 	elif hits_dragon(point):
 		pet()
 	else:
-		var pixel := point * Vector2(view.size) / camera.view_size
+		var pixel := camera.pixel(point)
 		var from := camera.project_ray_origin(pixel)
 		var ray := PhysicsRayQueryParameters3D.create(from, from + camera.project_ray_normal(pixel) * 200.0, 1)
 		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
@@ -212,6 +245,14 @@ func _on_button(id: String) -> void:
 				hud.toast("brush_hint")
 		"run", "den":
 			set_riding(id == "run")
+		"build", "done":
+			set_building(id == "build")
+		"turn":
+			builder.turn_picked()
+		"remove":
+			builder.remove_picked()
+		"stone", "pillar", "wall", "boulder":
+			builder.choose(id)
 		"new":
 			var rng := RandomNumberGenerator.new()
 			rng.randomize()
@@ -235,6 +276,7 @@ func hits_dragon(point: Vector2) -> bool:
 func set_riding(on: bool) -> void:
 	if riding == on:
 		return
+	set_building(false)
 	riding = on
 	brushing = false
 	brush_pos = Vector2(-999, -999)
@@ -248,6 +290,20 @@ func set_riding(on: bool) -> void:
 		DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR if on else DisplayServer.SCREEN_PORTRAIT)
 	if on:
 		hud.toast("run_hint")
+
+
+func set_building(on: bool) -> void:
+	if builder.active == on:
+		return
+	builder.set_active(on)
+	camera.set_building(on)
+	hud.let_go()
+	brushing = false
+	brush_pos = Vector2(-999, -999)
+	hero.wish = Vector3.ZERO
+	_rest()  # the dragon waits where it is
+	if on:
+		hud.toast("build_hint")
 
 
 func show_dragon(new_dragon: DragonGenes) -> void:
@@ -377,6 +433,10 @@ func _physics_process(delta: float) -> void:
 		hero.pace = Hero.RUN
 		hero.wish = camera.to_ground(stick)
 		return
+	if builder.active:
+		hero.wish = Vector3.ZERO
+		camera.pan(Vector3(keys.x, 0, keys.y) * 9.0 * delta)
+		return
 	if keys != Vector2.ZERO and state != State.EAT and berries.is_empty():
 		state = State.IDLE
 		_wait = 4.0
@@ -451,7 +511,7 @@ func _rest() -> void:
 
 
 func _idle(delta: float) -> void:
-	if riding:
+	if riding or builder.active:
 		return
 	if not berries.is_empty():
 		if berries[0].height <= 0.0:

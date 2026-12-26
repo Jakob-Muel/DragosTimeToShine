@@ -37,7 +37,7 @@ func _ready() -> void:
 	var bounds := Vector4(b[0], b[1], b[2], b[3])
 	paint.set_shader_parameter("ground_map", ground_map)
 	paint.set_shader_parameter("bounds", bounds)
-	for id: String in ["ground", "cave", "fence"]:
+	for id: String in ["ground", "cave"]:
 		_solid(_mesh(id, Transform3D.IDENTITY), 1)
 	_close_cave()
 	for thing: Array in layout.things:

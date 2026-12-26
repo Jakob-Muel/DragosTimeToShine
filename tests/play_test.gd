@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays the den like a child would, through real touches, and checks the result.
-## Run: godot --path . --script res://tests/play_test.gd -- care   (or: run, bodies; no word runs all three)
+## Run: godot --path . --script res://tests/play_test.gd -- care   (or: run, bodies, build; no word runs all four)
 ## Add --shots=DIR for screenshots and --size=WxH for another screen.
 
 var den: Node3D
@@ -82,6 +82,8 @@ func _run() -> void:
 	den.dragon_path = "user://test_dragon_%s.json" % id
 	DirAccess.remove_absolute(den.care.save_path)
 	DirAccess.remove_absolute(den.dragon_path)
+	den.builder.save_path = "user://test_base_%s.json" % id
+	DirAccess.remove_absolute(den.builder.save_path)
 	root.add_child(den)
 	hero = den.hero
 	await wait(0.4)
@@ -91,6 +93,8 @@ func _run() -> void:
 		await _running()
 	if parts.is_empty() or "bodies" in parts:
 		await _bodies()
+	if parts.is_empty() or "build" in parts:
+		await _building()
 	print("FAILED: %d" % fails if fails else "ALL PASSED")
 	quit(1 if fails else 0)
 
@@ -264,3 +268,119 @@ func _bodies() -> void:
 					else:
 						before.erase(leg)
 			check(slip / count < pace * 0.22 and depth < 0.06, "%s at %.1f: feet stay planted (slip %.2f, depth %.2f)" % [genes.name, pace, slip / count, depth])
+
+
+## Where to touch for a grid square, given its middle in squares.
+func square(x: float, z: float) -> Vector2:
+	return den.screen_point(Vector3(x, 0, z) * Builder.CELL)
+
+
+func carry(from: Vector2, to: Vector2) -> void:
+	touch(from, true)
+	for i in 12:
+		slide(from.lerp(to, (i + 1) / 12.0))
+		await process_frame
+	await wait(0.1)
+
+
+func _building() -> void:
+	var builder: Builder = den.builder
+	var highest := 0.0
+	for cell: Vector2i in builder._open:
+		var at := builder._middle(cell, Vector2i.ONE)
+		highest = maxf(highest, absf(den.world.ground_height(at)))
+	check(highest < 0.02 and builder._open.size() > 200, "the ground is flat on all %d squares" % builder._open.size())
+	await place(Vector3(0, 0, -2.2), Vector3(1, 0, 1))
+	await tap(den.hud.rect_of("build").get_center())
+	await wait(1.6)
+	check(builder.active and den.camera.build == 1.0, "Build opens the building view")
+	await shot("build_empty")
+	await tap(square(1.5, 2.5))
+	check(builder.pieces.size() == 1 and builder.pieces[0].cell == Vector2i(1, 2), "a tap puts a stone on the square under the finger")
+	await tap(den.hud.rect_of("turn").get_center())
+	await tap(square(2.5, 2.5))
+	check(builder.pieces.size() == 2, "the next tap puts another one beside it")
+	await tap(den.hud.rect_of("remove").get_center())
+	check(builder.pieces.size() == 1, "Remove takes the last one away")
+	# drag a wall out of the menu; it hangs above the finger
+	await carry(den.hud.rect_of("wall").get_center(), square(1, 4.5) + Vector2(0, Builder.LIFT))
+	await shot("build_drag")
+	touch(square(1, 4.5) + Vector2(0, Builder.LIFT), false)
+	check(builder.pieces.size() == 2 and builder.pieces[1].kind == "wall" and builder.pieces[1].cell == Vector2i(0, 4), "a wall dragged out of the menu lands on two squares")
+	await tap(den.hud.rect_of("turn").get_center())
+	check(Builder.footprint("wall", builder.pieces[1].turn) == Vector2i(1, 2), "Turn stands it the other way")
+	await tap(den.hud.rect_of("boulder").get_center())
+	await tap(square(3, 5))
+	check(builder.pieces.size() == 3, "a boulder takes four squares")
+	await tap(den.hud.rect_of("pillar").get_center())
+	var pillars: int = builder.pieces.size()
+	builder.place("pillar", Vector2i(3, 5), 0)
+	check(builder.pieces.size() == pillars, "nothing fits where the boulder stands")
+	builder.place("pillar", Vector2i(-4, 3), 0)
+	builder.place("pillar", Vector2i(0, -2), 0)
+	check(builder.pieces.size() == pillars, "nothing fits in the pond or in front of the cave")
+	await tap(square(-0.5, 8.5))
+	check(builder.pieces.size() == pillars + 1, "a pillar goes up")
+	# move the stone
+	var stone: Dictionary = builder.pieces[0]
+	var grab: Vector2 = den.screen_point(stone.node.position + Vector3(0, 0.4, 0))
+	await carry(grab, grab + square(2.5, 1.5) - square(1.5, 2.5))
+	touch(grab + square(2.5, 1.5) - square(1.5, 2.5), false)
+	check(stone.cell == Vector2i(2, 1) and stone.node.visible, "a placed rock can be dragged to another square")
+	grab = den.screen_point(stone.node.position + Vector3(0, 0.4, 0))
+	await carry(grab, grab + square(3, 5) - square(2.5, 1.5))
+	await shot("build_blocked")
+	touch(grab + square(3, 5) - square(2.5, 1.5), false)
+	check(stone.cell == Vector2i(2, 1) and stone.node.visible, "dropped on a boulder, it goes back")
+	var spot: Vector3 = den.camera.ground_point(Vector2(150, 300))
+	var count: int = builder.pieces.size()
+	await carry(Vector2(150, 420), Vector2(150, 360))
+	var panning: bool = builder._doing == "pan"
+	touch(Vector2(150, 360), false)
+	await wait(0.1)
+	check(panning and den.camera.ground_point(Vector2(150, 300)).z > spot.z + 1.0 and builder.pieces.size() == count, "dragging the ground moves the view and builds nothing")
+	await shot("build_done")
+	var again := Builder.new()
+	again.world = den.world
+	again.hero = hero
+	again.camera = den.camera
+	again.save_path = builder.save_path
+	den.add_child(again)
+	check(again.pieces.size() == count and again.pieces[0].cell == Vector2i(2, 1) and again.pieces[1].turn == builder.pieces[1].turn, "the base is still there after closing the app")
+	again.queue_free()
+	await tap(den.hud.rect_of("run").get_center())
+	await wait(1.5)
+	check(den.riding and not builder.active and den.camera.build == 0.0, "Run! goes straight from building to running")
+	# into the boulder: 2 squares wide at (2..4, 4..6)
+	var boulder := Vector3(3, 0, 5) * Builder.CELL
+	await place(boulder - Vector3(0, 0, 4), Vector3(0, 0, 1))
+	var thumb := Vector2(60, den.hud._view().y - 90)
+	touch(thumb, true)
+	slide(thumb + Vector2(0, -34))
+	await wait(1.2)
+	check(hero.position.z < boulder.z - 1.2 and hero.position.y < 0.3, "the boulder stops the running dragon (%.1f before its middle)" % (boulder.z - hero.position.z))
+	await shot("build_run")
+	touch(thumb, false)
+	await place(boulder + Vector3(0, 0, 6.5), Vector3(0, 0, -1))
+	touch(thumb, true)
+	slide(thumb + Vector2(0, -34))
+	await wait_for(func() -> bool: return hero.position.z < boulder.z + 3.7, 2.0)
+	touch(den.hud.jump_center(), true, 1)
+	var top := false
+	for i in 90:
+		await physics_frame
+		if hero.position.z < boulder.z + 1.2:
+			slide(thumb)
+			touch(den.hud.jump_center(), false, 1)
+		if hero.is_on_floor() and hero.position.y > 1.0:
+			top = true
+			break
+	check(top, "it can jump onto the boulder")
+	await shot("build_top")
+	touch(thumb, false)
+	touch(den.hud.jump_center(), false, 1)
+	await tap(den.hud.den_rect().get_center())
+	await wait(1.6)
+	await shot("build_den")
+	await tap(den.hud.rect_of("feed").get_center())
+	check(await wait_for(func() -> bool: return den.state == den.State.EAT, 14.0), "the dragon still finds its berry among the rocks")

@@ -19,7 +19,6 @@ PATH=[(0,-9),(0,-5),(.3,0),(1.0,5),(.7,10),(1.4,16),(1.0,22),(1.5,34)]
 PLAZA=(0,-4.2,2.7)
 POND=(-4.9,4.6,3.3,2.7)
 RIM=(15.5,21.0)      # the clearing is an oval; trees and rising ground close it off
-TERRACE=[(10.2,-8.5,4.6,4.2,1.45),(-10.8,13.0,3.8,3.4,1.35)] # x, z, half sizes, height
 def rim(x,z): return np.hypot(x/RIM[0],(z+0)/RIM[1])
 def sdpath(x,z):
     d=np.full(np.shape(x),99.); P=spline([(a,b,0) for a,b in PATH],60)[:,:2]
@@ -28,11 +27,8 @@ def sdpath(x,z):
     return np.minimum(d-1.05,np.hypot(x-PLAZA[0],z-PLAZA[1])-PLAZA[2])
 def sdpond(x,z): cx,cz,a,b=POND; q=np.hypot((x-cx)/a,(z-cz)/b); return (q-1)*min(a,b)
 def height(x,z):
-    h=.10*np.sin(x*.55+1)*np.cos(z*.47)+.07*np.sin(x*.9-z*.7)
-    h=h*ss(.2,1.4,np.minimum(sdpath(x,z),np.hypot(x-CAVE[0],z-CAVE[1])-4))
-    for cx,cz,a,b,t in TERRACE:
-        wob=.18*np.sin(x*1.9+cz)+.16*np.sin(z*2.3+cx); d=((np.abs((x-cx)/a)**3+np.abs((z-cz)/b)**3)**(1/3)-1)*min(a,b)+wob*.6; h=h+t*ss(.28,-.28,d)
-    h=h-.55*ss(.35,-.9,sdpond(x,z))
+    # flat right up to the trees, so there is room to build; only the pond is lower
+    h=-.55*ss(.35,-.9,sdpond(x,z))
     r=rim(x,z); return h+2.4*ss(1.0,1.45,r)+.5*ss(.93,1.05,r)*(1-ss(.9,2.2,np.abs(x-1.2))*0)
 
 # ---------------------------------------------------------------- meshes
@@ -88,6 +84,16 @@ def pine(seed):
 def rock(seed,flat=.6,n=130):
     r=np.random.default_rng(seed); B=[('ell',(V(0,0,.1),(1,.92,flat),.1)),('ell',(V(.35,.2,.05),(.7,.65,flat*.9),.15)),('ell',(V(-.4,-.25,0),(.62,.6,flat*.8),.15))]
     v,f=sdfmesh(B,.08,n); v=v+0; v[:,2]=np.minimum(v[:,2],flat*.86); m=Mesh(); v=zup(v); vv=v[f].reshape(-1,3); return m.add(vv,np.arange(len(vv)).reshape(-1,3),M['rock'])
+def block(seed,w,d,h,k,lean=0.,n=170):
+    """A rock for building that fills a box w wide, d deep and h high: k humps side by side, flat on top to stand on."""
+    r=np.random.default_rng(seed); B=[]
+    for i in range(k):
+        x=((i+.5)/k-.5)*w; B.append(('ell',(V(x*.72,r.uniform(-.07,.07)*d,h*.30),(w/k*.62+.10,d*.52,h*r.uniform(.80,1.0)),.12)))
+    for i in range(5): a=i*1.257+r.uniform(0,.6); B.append(('ell',(V(np.cos(a)*w*.30,np.sin(a)*d*.30,h*r.uniform(.05,.30)),(w*.22,d*.22,h*r.uniform(.35,.55)),.08)))
+    v,f=sdfmesh(B,.06,n); v=v+0; v[:,2]=np.minimum(v[:,2],h*(.93+.07*np.sin(v[:,0]*2.1+seed)))
+    v[:,0]+=lean*v[:,2]; q=v[:,2]>-.05
+    for ax,size in((0,w),(1,d)): lo,hi=v[q,ax].min(),v[q,ax].max(); v[:,ax]=(v[:,ax]-(lo+hi)/2)*size/(hi-lo)
+    v[:,2]=np.where(v[:,2]>0,v[:,2]*h/v[:,2].max(),np.maximum(v[:,2],-.2)); m=Mesh(); vv=zup(v)[f].reshape(-1,3); return m.add(vv,np.arange(len(vv)).reshape(-1,3),M['rock'])
 def crystal(mat):
     m=Mesh(); r=np.random.default_rng(3)
     for (x,z,h,w,tx,tz) in((0,0,1.0,.26,0,.05),(.27,.08,.62,.17,.35,.1),(-.24,.10,.52,.15,-.4,.1)):
@@ -122,13 +128,6 @@ def cave():
         for s in(-1,1): m.box((cx+s*1.95,y,front+.28),(.74,.72,.85),M['stone'],r.uniform(-4,4),0,r.uniform(.8,1))
     for i in range(9): t=np.pi*(i+.5)/9; m.box((cx-1.95*np.cos(t),1.36+1.95*np.sin(t),front+.28),(.76,.72,.85+.1*(i%2)),M['stone'],0,90-np.degrees(t)+90,r.uniform(.8,1))
     return m
-def fence(a,b):
-    m=Mesh(); a,b=np.array(a,float),np.array(b,float); d=b-a; L=np.hypot(*d); yaw=-np.degrees(np.arctan2(d[1],d[0])); k=max(1,round(L/1.7))
-    for i in range(k+1): p=a+d*i/k; y=float(height(p[0],p[1])); m.box((p[0],y+.50,p[1]),(.26,1.15,.26),M['bark'],yaw,0,1)
-    for i in range(k):
-        p=a+d*(i+.5)/k; y=float(height(p[0],p[1]))
-        for h in(.42,.80): m.box((p[0],y+h,p[1]),(L/k,.17,.12),M['bark'],yaw,rng.uniform(-3,3),.9)
-    return m
 def ground():
     st=.4; xs=np.arange(X0,X1+st/2,st); zs=np.arange(Z0,Z1+st/2,st); Z,X=np.meshgrid(zs,xs,indexing='ij'); Y=height(X,Z); v=np.stack([X,Y,Z],-1).reshape(-1,3); f=gridf(len(zs),len(xs))
     e=.05; n=np.stack([-(height(X+e,Z)-height(X-e,Z))/(2*e),np.ones_like(X),-(height(X,Z+e)-height(X,Z-e))/(2*e)],-1).reshape(-1,3); n/=np.linalg.norm(n,axis=1,keepdims=True)
@@ -149,7 +148,8 @@ if __name__=='__main__':
     T['bush']=bush(4).save(f'{out}/bush.bin'); T['pine']=pine(1).save(f'{out}/pine.bin')
     for i in range(2): T[f'rock{i}']=rock(30+i,[.62,.8][i]).save(f'{out}/rock{i}.bin')
     for c in('blue','yellow'): T['crystal_'+c]=crystal(M[c]).save(f'{out}/crystal_{c}.bin')
-    F=fence((-9.2,.6),(-3.6,.6)); G=fence((4.4,.8),(9.6,.6)); F.v+=G.v;F.n+=G.n;F.c+=G.c;F.f+=[f+F.k for f in G.f]; T['fence']=F.save(f'{out}/fence.bin')
+    # rocks for building; one grid square is 1.5 wide (CELL in builder.gd)
+    for name,shape in dict(stone=(51,1.36,1.30,.85,1),pillar=(52,1.24,1.20,2.7,1,.05),wall=(53,2.90,1.16,1.25,3,0,230),boulder=(54,2.86,2.76,1.35,2,0,260)).items(): T[name]=block(*shape).save(f'{out}/piece_{name}.bin')
     # grass tuft and flowers: crossed blades
     for name,mat in(('tuft','grass'),('flower_white','white'),('flower_pink','pink'),('flower_yellow','yellow')):
         m=Mesh(); 
@@ -162,7 +162,7 @@ if __name__=='__main__':
     groundmap(f'{out}/ground_map.png')
     # where things stand: kind, x, z, turn, size
     P=[]; put=lambda k,x,z,s=1.,yaw=None:P.append([k,round(float(x),2),round(float(z),2),round(float(rng.uniform(0,6.28) if yaw is None else yaw),2),round(float(s),2)])
-    inner=[(-6.8,-6.2),(6.6,-5.8),(-7.4,-1.0),(7.3,2.4),(-9.4,8.9),(8.3,9.6),(-6.6,17.2),(7.2,16.6),(-11.5,-6.0),(12.2,5.2)]
+    inner=[(-6.8,-6.2),(6.6,-5.8),(-6.6,17.2),(7.2,16.6)]   # the middle stays open for building
     for i,(x,z) in enumerate(inner): put(f'tree{i%3}',x,z,rng.uniform(.82,.98))
     taken=[np.array(p) for p in inner]
     for ring,(r0,r1,cnt) in enumerate(((1.02,1.07,30),(1.18,1.25,34),(1.36,1.42,36))):
@@ -172,12 +172,11 @@ if __name__=='__main__':
             taken.append(np.array((x,z))); put('pine' if rng.random()<(.18,.35,.5)[ring] else f'tree{rng.integers(3)}',x,z,rng.uniform(.80,1.02)-ring*.04)
     for i in range(44):
         a=2*np.pi*i/44; put('bush',RIM[0]*1.0*np.sin(a)+rng.uniform(-.3,.3),RIM[1]*1.0*np.cos(a)+rng.uniform(-.3,.3),rng.uniform(.9,1.3))
-    for x,z,s,k in((3.9,1.9,.62,0),(4.8,1.5,.55,1),(4.0,7.3,.6,0),(-5.6,3.7,.55,0),(-2.4,11.6,.7,1),
-                   (5.6,-7.6,.95,0),(5.35,-10.2,1.25,1),(-9.2,17.0,.8,1),(11.8,12.6,1.5,1),(10.2,13.6,1.0,0),(12.4,11.0,.8,0),(-12.6,2.2,1.2,1),(-11.3,3.0,.7,0)): put(f'rock{k}',x,z,s)
-    for x,z,k in((3.5,-1.3,'blue'),(3.6,1.0,'yellow'),(-3.6,-5.8,'blue'),(12.6,-10.4,'yellow'),(11.2,-10.9,'blue'),(-12.0,14.6,'blue'),(-9.0,-13.0,'yellow'),(13.0,14.0,'yellow')): put('crystal_'+k,x,z,rng.uniform(.8,1.1))
+    for x,z,s,k in((5.6,-7.6,.95,0),(5.35,-10.2,1.25,1),(-9.2,17.0,.8,1),(11.8,12.6,1.5,1),(10.2,13.6,1.0,0),(12.4,11.0,.8,0)): put(f'rock{k}',x,z,s)
+    for x,z,k in((-3.6,-5.8,'blue'),(3.6,-5.9,'yellow'),(12.6,-10.4,'yellow'),(11.2,-10.9,'blue'),(-12.0,14.6,'blue'),(-9.0,-13.0,'yellow'),(13.0,14.0,'yellow')): put('crystal_'+k,x,z,rng.uniform(.8,1.1))
     S=[]
     while len(S)<620:
         x,z=rng.uniform(-15,15),rng.uniform(-20,20)
         if rim(x,z)>.98 or sdpath(x,z)<.25 or sdpond(x,z)<.35 or np.hypot(x-CAVE[0],z-CAVE[1])<5.8: continue
         S.append(['tuft' if len(S)<480 else ('flower_white','flower_pink','flower_yellow')[len(S)%3],round(x,2),round(z,2),round(rng.uniform(0,6.28),2),round(rng.uniform(.8,1.4),2)])
-    json.dump(dict(things=P,scatter=S,cave=CAVE,pond=POND,rim=RIM,bounds=[X0,X1,Z0,Z1]),open(f'{out}/layout.json','w')); print(T,len(P))
+    json.dump(dict(things=P,scatter=S,cave=CAVE,plaza=PLAZA,pond=POND,rim=RIM,bounds=[X0,X1,Z0,Z1]),open(f'{out}/layout.json','w')); print(T,len(P))
