@@ -431,7 +431,7 @@ func _physics_process(delta: float) -> void:
 	if riding:
 		var stick: Vector2 = hud.stick if hud.stick != Vector2.ZERO else keys
 		hero.pace = Hero.RUN
-		hero.wish = camera.to_ground(stick)
+		hero.wish = camera.steer(stick)
 		return
 	if builder.active:
 		hero.wish = Vector3.ZERO

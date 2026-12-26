@@ -205,6 +205,7 @@ func _running() -> void:
 	slide(look - Vector2(60, 0), 2)
 	touch(look - Vector2(60, 0), false, 2)
 	check(absf(wrapf(den.camera.yaw - yaw, -PI, PI)) > 0.3, "sliding a finger looks around")
+	await _following(thumb)
 	# run against everything for a while: never leave the den, never fall through
 	var worst := 0.0
 	var lowest := 9.0
@@ -232,6 +233,42 @@ func _running() -> void:
 	await tap(den.hud.den_rect().get_center())
 	await wait(1.3)
 	check(not den.riding and den.camera.ride == 0.0, "Den switches back to the view from above")
+
+
+## A thumb is never quite still: steer like one for a while and return how far the camera ends up from behind.
+func steer(thumb: Vector2, way: Vector2, seconds: float) -> float:
+	# Counted in steps of the game, so that a slow computer gets the same result.
+	var until := Engine.get_physics_frames() + int(seconds * Engine.physics_ticks_per_second)
+	while Engine.get_physics_frames() < until:
+		slide(thumb + way * 34.0 + Vector2(randf_range(-1.5, 1.5), randf_range(-1.5, 1.5)), 0)
+		await process_frame
+	return absf(wrapf(hero.heading - den.camera.yaw, -PI, PI))
+
+
+## The camera must stay behind the dragon while a real thumb steers.
+func _following(thumb: Vector2) -> void:
+	await wait(1.0)  # the look around before this must be over
+	await place(Vector3(0, 0, 6), Vector3(0, 0, -1))
+	den.camera.yaw = hero.heading + 1.2
+	touch(thumb, true, 0)
+	await steer(thumb, Vector2.UP, 0.1)
+	den.camera.yaw = hero.heading + 1.2
+	var from: float = den.camera.yaw
+	await steer(thumb, Vector2.RIGHT, 0.8)
+	check(wrapf(den.camera.yaw - from, -PI, PI) < -0.8, "steering right swings the camera right (%.1f)" % wrapf(den.camera.yaw - from, -PI, PI))
+	touch(thumb, false, 0)
+	await wait(1.6)
+	var off := absf(wrapf(hero.heading - den.camera.yaw, -PI, PI))
+	check(off < 0.15, "after stopping the camera settles behind the dragon (%.2f off)" % off)
+	await place(Vector3(0, 0, -2), Vector3(0, 0, -1))
+	touch(thumb, true, 0)
+	off = await steer(thumb, Vector2.DOWN, 1.6)
+	var way := hero.heading
+	check(off < 0.35, "pulling back turns round and the camera follows (%.2f off)" % off)
+	await shot("about")
+	await steer(thumb, Vector2.DOWN, 0.4)
+	check(absf(wrapf(hero.heading - way, -PI, PI)) < 0.4 and hero.speed > 5.0, "then it runs straight on")
+	touch(thumb, false, 0)
 
 
 ## Planted feet must stand still on the ground, for every body and at every speed.

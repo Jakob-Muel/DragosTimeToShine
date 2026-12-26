@@ -12,6 +12,13 @@ const BUILD_SCALE := 24.0
 const BUILD_NEARER := 0.82
 const RIDE_PITCH := 0.25
 const RIDE_DISTANCE := 9.6
+## Following: how eagerly the camera swings behind the dragon, and its top speed in radians per second.
+const FOLLOW := 2.6
+const FOLLOW_MAX := 2.3
+## The same when the dragon turns right round.
+const ABOUT_MAX := 4.6
+## After a finger looked around, a running dragon gets the camera back after this long.
+const LOOK_PAUSE := 0.9
 
 var hero: Hero
 var world: DenWorld
@@ -32,6 +39,13 @@ var _build_focus := Vector3.ZERO
 var _focus := Vector3.ZERO
 var _behind := Vector3.ZERO
 var _untouched := 9.0
+var _looked := false
+var _swing := 0.0
+## Pulling the stick back turns the dragon round. Until the stick goes up again, down then means onwards.
+var _about := false
+## While the camera still swings round for that: the heading that counts as straight ahead.
+var _about_yaw := 0.0
+var _about_swinging := false
 var _reach := RIDE_DISTANCE
 var _climb := 0.0
 
@@ -62,6 +76,10 @@ func set_riding(on: bool) -> void:
 		pitch = RIDE_PITCH
 		_behind = hero.get_global_transform_interpolated().origin
 		_untouched = 9.0
+		_looked = false
+		_swing = 0.0
+		_about = false
+		_about_swinging = false
 
 
 func set_building(on: bool) -> void:
@@ -90,15 +108,40 @@ func ground_point(point: Vector2) -> Vector3:
 	return from + way * (from.y / maxf(0.05, -way.y))
 
 
+## Looking around with a finger.
 func drag(by: Vector2) -> void:
+	if by == Vector2.ZERO:
+		return  # the steering thumb moves too, but does not look around
 	yaw = wrapf(yaw - by.x * 0.0105, -PI, PI)
 	pitch = clampf(pitch + by.y * 0.007, -0.12, 1.1)
 	_untouched = 0.0
+	_looked = true
+	_swing = 0.0
 
 
 func jump_to_hero() -> void:
 	_focus = _den_focus()
 	_behind = hero.global_position
+
+
+## The direction on the ground for the running dragon. Must be asked every step.
+func steer(stick: Vector2) -> Vector3:
+	if stick == Vector2.ZERO or (_about and stick.y < 0.0):
+		_about = false
+		_about_swinging = false
+	elif not _about and stick.y > 0.0 and absf(stick.angle_to(Vector2.DOWN)) < deg_to_rad(45):
+		_about = true
+		_about_swinging = true
+		_about_yaw = wrapf(yaw + PI, -PI, PI)
+	if not _about:
+		return to_ground(stick)
+	var ahead := Vector2(stick.x, -stick.y)
+	if _about_swinging:
+		var goal := _about_yaw - Vector2.UP.angle_to(ahead)
+		if minf(absf(wrapf(yaw - goal, -PI, PI)), absf(wrapf(yaw - _about_yaw, -PI, PI))) > 0.2:
+			return Vector3(ahead.x, 0, ahead.y).rotated(Vector3.UP, _about_yaw)
+		_about_swinging = false
+	return to_ground(ahead)
 
 
 ## Turns a direction on the screen (y down) into one on the ground.
@@ -123,14 +166,12 @@ func _process(delta: float) -> void:
 	_focus = _focus.lerp(_build_focus if building else _den_focus(), 1.0 - exp(-(9.0 if building else 2.6) * delta))
 	var at := hero.get_global_transform_interpolated().origin
 	var up := 1.0 - exp(-(5.0 if hero.is_on_floor() or at.y < _behind.y else 2.2) * delta)
-	_behind = Vector3(at.x, lerpf(_behind.y, at.y, up), at.z)
+	# The dragon pulls the camera along on a short, soft leash.
+	var along := 1.0 - exp(-10.0 * delta)
+	_behind = Vector3(lerpf(_behind.x, at.x, along), lerpf(_behind.y, at.y, up), lerpf(_behind.z, at.z, along))
 	_untouched += delta
-	if riding and _untouched > 1.1 and hero.speed > 1.0:
-		# Drift back behind the dragon while it runs, but not when it runs towards the camera.
-		var off := wrapf(hero.heading - yaw, -PI, PI)
-		var pull := 1.5 * clampf(hero.speed / Hero.RUN, 0.0, 1.0) * (1.0 - smoothstep(2.0, 2.8, absf(off)))
-		yaw = wrapf(yaw + off * (1.0 - exp(-pull * delta)), -PI, PI)
-		pitch = lerpf(pitch, RIDE_PITCH, 1.0 - exp(-0.8 * delta))
+	if riding:
+		_follow(delta)
 	var size := view_size
 	var tall := size.y > size.x
 	var ride_fov := 58.0 if tall else 46.0
@@ -170,6 +211,19 @@ func _needed_climb(focus: Vector3) -> float:
 		if free > RIDE_DISTANCE * 0.85:
 			break
 	return best
+
+
+## Swings back behind the dragon: gently for small turns, quickly when it turns right round.
+func _follow(delta: float) -> void:
+	var goal := 0.0
+	# A look around while standing still lasts until the dragon runs on.
+	if _untouched > LOOK_PAUSE and (hero.speed > 1.0 or not _looked):
+		_looked = false
+		var most := ABOUT_MAX if _about_swinging else FOLLOW_MAX
+		goal = clampf(wrapf(hero.heading - yaw, -PI, PI) * FOLLOW, -most, most)
+		pitch = lerpf(pitch, RIDE_PITCH, 1.0 - exp(-1.2 * delta))
+	_swing = lerpf(_swing, goal, 1.0 - exp(-9.0 * delta))
+	yaw = wrapf(yaw + _swing * delta, -PI, PI)
 
 
 func _heading(angle: float) -> Vector3:
