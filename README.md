@@ -15,6 +15,10 @@ Look after the dragon from above, press Build to place rocks on a grid, or press
 
 - `scripts/den.gd` the game: care, berries, input. `hero.gd` running, jumping, gliding. `den_camera.gd` both views and the flight between them. `world.gd` builds the den. `hud.gd` buttons, bars, stick, English and German.
 - `scripts/builder.gd` base building: the grid (`CELL`, `AREA`), which squares are open, the rocks (`PIECES`), moving, saving to `user://den_base.json`. A new rock needs a shape in `world_export.py`, a line in `PIECES`, a name and button in `hud.gd`, and its menu picture from `tools/shoot_pieces.gd`.
+- `scripts/games/` the mini games behind the Train button. `arcade.gd` starts and stops them, keeps the best scores in `user://games.json` and brings the coins home; `arcade_hud.gd` draws their menu, cards and results, English and German. `mini_game.gd` is what all three share (hearts, camera, sun, outlines, dust); `flock.gd` draws a crowd of the same mesh in one go. The numbers to tune stand at the top of each game:
+  - `flap_game.gd` Flap Flight: tap to beat the wings and slip between stone towers.
+  - `sky_game.gd` Fire Flight: drag to fly, the dragon spits fire by itself, waves of pests, a big cloud every fifth wave.
+  - `meadow_game.gd` Wild Meadow: run from the crowd, the dragon fights by itself, gems bring a choice of three powers, three minutes and two big golems.
 - `scripts/dragon_model.gd` builds a dragon and its 33 bones from its genes. `dragon_motion.gd` moves the bones. There are no recorded animations: feet are planted on the ground and everything follows from speed, turning and falling, so new parts and changed bodies move by themselves.
 - `scripts/dragon_genes.gd` and `dragon_palette.gd` come from the generator, unchanged. The same genes give the same dragon.
 - `shaders/` make the look, a sharp early-2000s 3D platformer: `dragon` and `world` paint in four tones per colour that melt softly into each other, `ink` draws thin outlines, `screen` smooths the edges. To make the shading softer or harder, change the `smoothstep` ranges in `tone_of` (dragon) and `light` (world).
@@ -26,12 +30,15 @@ Look after the dragon from above, press Build to place rocks on a grid, or press
     cd art-source
     python3 rig_export.py /tmp/dragons      # parts.py holds the shapes; same shapes as the generator
     python3 world_export.py /tmp/world      # the den: layout at the top of the file
+    python3 games_export.py /tmp/games      # creatures, shots and pickups of the mini games
     python3 icons.py ../assets              # menu pictures (SVG)
     python3 extras.py ../assets             # running sounds
-    cd .. && godot --headless --path . --script res://tools/build_meshes.gd -- /tmp/dragons /tmp/world
+    cd .. && godot --headless --path . --script res://tools/build_meshes.gd -- /tmp/dragons /tmp/world /tmp/games    # - for a folder that has not changed
 
 A new horn, wing or tail in `parts.py` gets its bones by itself. New patterns also need a few lines in `shaders/dragon.gdshader`.
 
 **Test:** `godot --path . --script res://tests/play_test.gd -- care` (or `run`, `bodies`, `build`; add `--shots=DIR`).
+
+Mini games: `godot --path . --script res://tests/games_test.gd -- flap` (or `sky`, `meadow`, `menu`). Simple robots play them. `tools/shoot_games.gd` takes the pictures for their menu.
 
 **iPhone:** open in Godot 4.6.1, Project > Export > iOS. It installs beside the other builds.

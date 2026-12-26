@@ -19,6 +19,18 @@ const RAMPS: Array[Array] = [
 	["8a9ac8", "c4d2ee", "ffffff", "ffffff"],  # white flower
 	["a8386e", "e0609a", "ff94c0", "ffc4de"],  # pink flower
 	["12453a", "1f6a48", "3a9a56", "74c868"],  # pine
+	# from here on for the mini games, see games_export.py
+	["7a1430", "b8283a", "ee4f42", "ff9a7a"],  # red
+	["a8361c", "dc5a22", "ff8f33", "ffc569"],  # orange
+	["b07f58", "dfb98a", "fff0cf", "ffffff"],  # cream
+	["b9c4e6", "e3e9fa", "ffffff", "ffffff"],  # eye white
+	["150c24", "2a1b40", "443058", "6d5688"],  # ink
+	["2a2f6e", "4050a0", "6f86d6", "a4bcf4"],  # dusk
+	["46567e", "6b80ac", "9db3d6", "d5e3f5"],  # storm cloud
+	["ff9a2c", "ffc63c", "ffe978", "fffbd8"],  # fire
+	["ffcf3a", "ffe35a", "fff6a8", "ffffff"],  # bolt
+	["a01a5c", "e23c86", "ff78b0", "ffc2dc"],  # heart
+	["a9c8ec", "d3e6fa", "ffffff", "ffffff"],  # white cloud
 ]
 ## Trunk width, for bumping into trees.
 const TRUNK := 0.42

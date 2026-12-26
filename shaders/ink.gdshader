@@ -3,6 +3,7 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, shadows_disabled, f
 // Draws thin dark outlines over the finished picture, wherever something stands in front of something farther away.
 
 uniform sampler2D screen : hint_screen_texture, filter_nearest, repeat_disable;
+uniform vec2 fade = vec2(14.0, 50.0); // the lines get faint between these distances
 uniform sampler2D depth : hint_depth_texture, filter_nearest, repeat_disable;
 
 void vertex() {
@@ -32,7 +33,7 @@ void fragment() {
 	float least = 0.12 + here * 0.004;
 	if (jump > least && here < 120.0) {
 		vec3 ink = color * mix(0.45, 0.16, smoothstep(least * 2.0, least * 6.0, jump)) + vec3(0.010, 0.004, 0.018);
-		color = mix(ink, color, clamp(smoothstep(least * 1.6, least, jump) + smoothstep(14.0, 50.0, here) * 0.85, 0.0, 1.0));
+		color = mix(ink, color, clamp(smoothstep(least * 1.6, least, jump) + smoothstep(fade.x, fade.y, here) * 0.85, 0.0, 1.0));
 	}
 	ALBEDO = color;
 }

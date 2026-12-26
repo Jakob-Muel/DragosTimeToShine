@@ -23,6 +23,7 @@ var world := DenWorld.new()
 var hero := Hero.new()
 var camera := DenCamera.new()
 var builder := Builder.new()
+var arcade := Arcade.new()
 var genes: DragonGenes
 var dragon_path := DRAGON_PATH
 var state := State.IDLE
@@ -106,6 +107,8 @@ func _ready() -> void:
 			hero.jump_pressed()
 		else:
 			hero.jump_released())
+	add_child(arcade)
+	arcade.setup(self)
 	get_window().size_changed.connect(_fit)
 	_fit()
 
@@ -160,6 +163,9 @@ func play(id: String) -> void:
 # --- input ---------------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if arcade.is_open():
+		arcade.input(event)
+		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			if not hud.press(event.index, event.position) and not riding and event.index == 0:
@@ -245,6 +251,10 @@ func _on_button(id: String) -> void:
 				hud.toast("brush_hint")
 		"run", "den":
 			set_riding(id == "run")
+		"train":
+			brushing = false
+			_rest()
+			arcade.open_menu()
 		"build", "done":
 			set_building(id == "build")
 		"turn":

@@ -3,9 +3,11 @@ render_mode cull_disabled, ambient_light_disabled, specular_disabled;
 // Everything in the den except the dragon. The red vertex colour picks the material, green its shade.
 
 uniform sampler2D ramps : filter_nearest, repeat_disable;
-uniform sampler2D ground_map : filter_linear, repeat_disable;
+uniform sampler2D ground_map : filter_linear, repeat_enable; // the endless meadow of the mini games repeats it
 uniform vec4 bounds; // x0, x1, z0, z1 of the ground map
 global uniform vec3 hero_position;
+uniform vec4 haze : source_color = vec4(0.0); // land far below the dragon: how much (a) of which colour
+uniform float flashes = 0.0; // 1 for the crowds of the mini games: their instance data makes them flash white
 
 const int PATH = 1;
 const int LEAF = 2;
@@ -27,6 +29,7 @@ varying float cell;
 varying float add;
 varying vec3 sunlit; // the ground's colours in the sun and in the shade
 varying vec3 shaded;
+varying flat float flash;
 
 // The palette holds screen colours; the renderer expects linear ones.
 vec3 linear(vec3 c) {
@@ -37,6 +40,8 @@ void vertex() {
 	kind = int(round(COLOR.r * 255.0));
 	two_sided = COLOR.a;
 	shade = COLOR.g;
+	flash = flashes * INSTANCE_CUSTOM.r;
+	VERTEX.y += COLOR.b * 0.5 * sin(TIME * 17.0 + float(INSTANCE_ID) * 1.9); // beating wings
 	local = VERTEX;
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -186,5 +191,5 @@ void light() {
 		int step_ = int(tone);
 		color = mix(texelFetch(ramps, ivec2(step_, material), 0).rgb, texelFetch(ramps, ivec2(min(step_ + 1, 3), material), 0).rgb, fract(tone));
 	}
-	DIFFUSE_LIGHT += linear(color);
+	DIFFUSE_LIGHT += mix(linear(mix(color, vec3(1.0), flash)), haze.rgb, haze.a);
 }

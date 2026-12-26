@@ -34,6 +34,10 @@ jobs:
           - { name: Den bodies, path: ., part: bodies }
           - { name: Den building, path: ., part: build }
           - { name: Dragon generator, path: dragon-generator/project, part: "" }
+          - { name: Mini game menu, path: ., test: games_test, part: menu }
+          - { name: Mini game flap, path: ., test: games_test, part: flap }
+          - { name: Mini game sky, path: ., test: games_test, part: sky }
+          - { name: Mini game meadow, path: ., test: games_test, part: meadow }
     steps:
       - uses: actions/checkout@v7
 
@@ -59,7 +63,7 @@ jobs:
 
       - name: Play test
         timeout-minutes: 10
-        run: xvfb-run -a ~/.cache/dragos-godot/godot --path "${{ matrix.path }}" --script res://tests/play_test.gd -- ${{ matrix.part }}
+        run: xvfb-run -a ~/.cache/dragos-godot/godot --path "${{ matrix.path }}" --script res://tests/${{ matrix.test || 'play_test' }}.gd -- ${{ matrix.part }}
 
       - name: Check the web export
         timeout-minutes: 5

@@ -27,7 +27,17 @@ func pass_time(seconds: float) -> void:
 func improve(key: String, amount: float) -> void:
 	var before: float = needs[key]
 	needs[key] = minf(1.0, before + amount)
-	xp += (needs[key] - before) * 0.8
+	_learn((needs[key] - before) * 0.8)
+
+
+## What a mini game brings home.
+func earn(new_coins: int, experience: float) -> void:
+	coins += new_coins
+	_learn(experience)
+
+
+func _learn(amount: float) -> void:
+	xp += amount
 	while xp >= XP_PER_LEVEL:
 		xp -= XP_PER_LEVEL
 		level += 1

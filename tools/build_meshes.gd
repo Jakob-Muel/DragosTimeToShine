@@ -1,19 +1,26 @@
 extends SceneTree
 ## Packs the meshes made by art-source/ into compressed Godot files.
-## godot --headless --path . --script res://tools/build_meshes.gd -- DRAGON_DIR WORLD_DIR
+## godot --headless --path . --script res://tools/build_meshes.gd -- DRAGON_DIR WORLD_DIR GAMES_DIR
+## Use - for a folder that has not changed.
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	for name in DirAccess.get_files_at(args[0]):
-		if name.ends_with(".bin"):
-			_pack(args[0].path_join(name), "res://assets/dragons/" + name.replace(".bin", ".res"), true)
-	DirAccess.copy_absolute(args[0].path_join("rigs.json"), ProjectSettings.globalize_path("res://assets/dragons/rigs.json"))
-	for name in DirAccess.get_files_at(args[1]):
-		if name.ends_with(".bin"):
-			_pack(args[1].path_join(name), "res://assets/world/" + name.replace(".bin", ".res"), false)
-	for name in ["layout.json", "ground_map.png"]:
-		DirAccess.copy_absolute(args[1].path_join(name), ProjectSettings.globalize_path("res://assets/world/" + name))
+	if args[0] != "-":
+		_pack_all(args[0], "res://assets/dragons/", true)
+		DirAccess.copy_absolute(args[0].path_join("rigs.json"), ProjectSettings.globalize_path("res://assets/dragons/rigs.json"))
+	if args[1] != "-":
+		_pack_all(args[1], "res://assets/world/", false)
+		for name in ["layout.json", "ground_map.png"]:
+			DirAccess.copy_absolute(args[1].path_join(name), ProjectSettings.globalize_path("res://assets/world/" + name))
+	if args.size() > 2:
+		_pack_all(args[2], "res://assets/games/", false)
 	quit()
+
+
+func _pack_all(from: String, to: String, rigged: bool) -> void:
+	for name in DirAccess.get_files_at(from):
+		if name.ends_with(".bin"):
+			_pack(from.path_join(name), to + name.replace(".bin", ".res"), rigged)
 
 
 func _pack(from: String, to: String, rigged: bool) -> void:
